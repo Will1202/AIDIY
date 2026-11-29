@@ -70,6 +70,14 @@ export function textTexture(o: TextOpts): Texture {
       ;(g as unknown as { letterSpacing: string }).letterSpacing = `${l.spacing * px}px`
     }
     g.fillText(l.text, x, l.y * o.h)
+    // 记录超出画布的文字（招牌上的字被截掉一截）：浏览器检查脚本会读取 globalThis.__textOverflow
+    const tw = g.measureText(l.text).width
+    const align = l.align ?? 'center'
+    const left = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2
+    if (left < -1 || left + tw > o.w + 1) {
+      const list = ((globalThis as unknown as { __textOverflow?: { text: string; canvas: number; need: number }[] }).__textOverflow ??= [])
+      list.push({ text: l.text, canvas: o.w, need: Math.round(tw) })
+    }
     ;(g as unknown as { letterSpacing: string }).letterSpacing = '0px'
   }
   g.restore()

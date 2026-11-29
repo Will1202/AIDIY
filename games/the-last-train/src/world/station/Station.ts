@@ -182,9 +182,39 @@ export class Station extends World {
     for (let x = -420; x <= 420; x += 28) B.add(new SphereGeometry(0.09, 8, 6), wallLamp, trs(x, 2.6, -5.75), false, false)
     B.box(rust, 0, 0.1, -4.6, 900, 0.4, 2.6, 0, 2)
     // 对面墙上的旧海报
-    const posters = ['澄川北站 · 欢迎回家', '零号线 · 末班 23:59', '请勿在站台奔跑', '雨天路滑 · 注意安全', '寻人：如果你看见这张海报，请回家']
-    posters.forEach((t, i) => {
-      const tex = textTexture({ w: 512, h: 720, bg: ['#2a3a44', '#3a2a24', '#28302a', '#3a3424', '#2a2a2a'][i], grain: 0.15, lines: [{ text: t, size: 0.06, color: '#d8ccb0', y: 0.82 }, { text: 'CHENGCHUAN', size: 0.04, color: '#a89878', font: MONO, y: 0.9, spacing: 0.3 }] })
+    // 对面墙上的五张海报：大字或符号做主视觉，下面是标题（之前只有底部一行小字，最后一张的字还超出了纸面）
+    type L = Parameters<typeof textTexture>[0]['lines']
+    const posters: { bg: string; lines: L }[] = [
+      { bg: '#2a3a44', lines: [
+        { text: '澄 川 北 站', size: 0.1, color: '#efe4c8', y: 0.3 },
+        { text: '欢 迎 回 家', size: 0.07, color: '#d8ccb0', y: 0.44 },
+        { text: 'WELCOME HOME', size: 0.035, color: '#a89878', font: MONO, y: 0.86, spacing: 0.3 },
+      ] },
+      { bg: '#3a2a24', lines: [
+        { text: '23:59', size: 0.2, color: '#ffb84a', font: MONO, y: 0.34, weight: '700' },
+        { text: '零号线 · 末班', size: 0.07, color: '#d8ccb0', y: 0.56 },
+        { text: 'LINE 0 · LAST SERVICE', size: 0.032, color: '#a89878', font: MONO, y: 0.86, spacing: 0.2 },
+      ] },
+      { bg: '#28302a', lines: [
+        { text: '⚠', size: 0.3, color: '#e8c440', y: 0.34 },
+        { text: '请勿在站台奔跑', size: 0.065, color: '#d8ccb0', y: 0.62 },
+        { text: 'DO NOT RUN', size: 0.035, color: '#a89878', font: MONO, y: 0.86, spacing: 0.3 },
+      ] },
+      { bg: '#3a3424', lines: [
+        { text: '☂', size: 0.32, color: '#c8d8e8', y: 0.34 },
+        { text: '雨天路滑 · 注意安全', size: 0.06, color: '#d8ccb0', y: 0.62 },
+        { text: 'WET FLOOR', size: 0.035, color: '#a89878', font: MONO, y: 0.86, spacing: 0.3 },
+      ] },
+      { bg: '#2a2a2a', lines: [
+        { text: '寻 人', size: 0.11, color: '#e8dcc0', y: 0.12, weight: '700' },
+        { text: '?', size: 0.36, color: '#6a6258', y: 0.42 },
+        { text: '如果你看见这张海报，', size: 0.052, color: '#d8ccb0', y: 0.7 },
+        { text: '请回家。', size: 0.052, color: '#d8ccb0', y: 0.78 },
+        { text: 'MISSING', size: 0.035, color: '#a89878', font: MONO, y: 0.9, spacing: 0.3 },
+      ] },
+    ]
+    posters.forEach((pst, i) => {
+      const tex = textTexture({ w: 512, h: 720, bg: pst.bg, grain: 0.15, border: '#00000055', lines: pst.lines })
       const pm = new Mesh(new PlaneGeometry(1.4, 1.97), new MeshStandardMaterial({ map: tex, roughness: 0.85 }))
       pm.position.set(-24 + i * 12, 1.75, -5.78)
       R.add(pm)

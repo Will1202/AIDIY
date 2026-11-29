@@ -469,7 +469,8 @@ export class AbyssStation extends World {
     }
     R.add(anemone)
     // 发光的刻纹
-    const glyph = textTexture({ w: 1024, h: 256, bg: '#000000', glow: '#4cc9ff', lines: [{ text: '◯ ━ ◯ ━ ◯　末班车总会来的　◯ ━ ◯ ━ ◯', size: 0.22, color: '#7fe8ff', y: 0.5 }] })
+    // 画布比例接近 14 × 1.6 的墙面（之前 4:1 的画布被横向拉宽一倍多，两端的符号还超出了画布）
+    const glyph = textTexture({ w: 2048, h: 256, bg: '#000000', glow: '#4cc9ff', lines: [{ text: '◯ ━ ◯ ━ ◯　末班车总会来的　◯ ━ ◯ ━ ◯', size: 0.22, color: '#7fe8ff', y: 0.5 }] })
     for (const s of [-1, 1]) {
       const gm = new Mesh(new PlaneGeometry(14, 1.6), new MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: glyph, emissiveIntensity: 1.4, transparent: true }))
       gm.position.set(s * 8.85, RUIN_Y + 5, rz)

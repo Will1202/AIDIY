@@ -317,6 +317,7 @@ export class FrozenHour extends World {
       gear.rotation.set(Math.random() * 3, Math.random() * 3, 0)
       this.fragmentsG.add(gear)
     }
+    this.fragmentsG.userData.floatingDecor = true
     R.add(this.fragmentsG)
     // 碎片 / 建筑部件：怀表启动后从地面浮起、悬在空中
     const dCount = Math.round(220 * q.particles + 60)

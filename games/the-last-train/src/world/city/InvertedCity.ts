@@ -229,7 +229,7 @@ export class InvertedCity extends World {
     doc.position.set(13.1, Y + 0.82, 24.4)
     R.add(doc)
     const archSign = new Mesh(new PlaneGeometry(2.2, 0.5), new MeshStandardMaterial({ map: textTexture({ w: 640, h: 150, bg: '#e8e0d0', lines: [{ text: '城市档案馆', size: 0.42, color: '#2a3a3a', y: 0.45 }, { text: 'CITY ARCHIVES', size: 0.16, color: '#6a7a78', font: MONO, y: 0.82 }] }) }))
-    archSign.position.set(9.18, Y + 3.5, 22.5)
+    archSign.position.set(9.08, Y + 3.5, 22.5) // 门楣外表面在 x = 9.1（之前 9.18 埋在门楣里看不见）
     archSign.rotation.y = -Math.PI / 2
     R.add(archSign)
     const archLight = new PointLight(0xffc890, 20, 9, 1.6)

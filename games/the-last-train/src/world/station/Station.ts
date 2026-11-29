@@ -284,7 +284,8 @@ export class Station extends World {
     ]
     const ttTex = textTexture({ w: 1024, h: 512, bg: '#0c0f12', border: '#3a3428', lines: ttLines })
     const tt = new Mesh(new PlaneGeometry(4.4, 2.2), new MeshStandardMaterial({ map: ttTex, emissive: 0xffffff, emissiveMap: ttTex, emissiveIntensity: 0.55, roughness: 0.4 }))
-    tt.position.set(0, 3.5, FZ - 0.02)
+    // 底板盒子的正面在 FZ - 0.025：时刻表要放在它前面（之前 FZ - 0.02 被底板整个挡住）
+    tt.position.set(0, 3.5, FZ - 0.04)
     tt.rotation.y = Math.PI
     R.add(tt)
     B.box(iron, 0, 3.5, FZ - 0.0, 4.6, 2.4, 0.05)

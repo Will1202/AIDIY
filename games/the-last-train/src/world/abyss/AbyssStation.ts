@@ -649,12 +649,14 @@ export class AbyssStation extends World {
     this.col.box(p.x, p.y + 0.5, p.z, 1.4, 1.0, 0.8, { yaw, tag: 'console', walkable: false })
     const scr = glowMat(0x0a2a36, 1)
     this.consoleMats.push(scr)
+    // 屏幕与铭牌的偏移要跟着控制台一起转（之前没转，斜放的声呐台铭牌埋进了台子里）
+    const sy = Math.sin(yaw), cy = Math.cos(yaw)
     const screen = new Mesh(new PlaneGeometry(1.1, 0.5), scr)
-    screen.position.set(p.x, p.y + 1.15, p.z + 0.1)
+    screen.position.set(p.x + 0.1 * sy, p.y + 1.15, p.z + 0.1 * cy)
     screen.rotation.set(-0.7, yaw, 0, 'YXZ')
     this.root.add(screen)
     const tag = new Mesh(new PlaneGeometry(1.0, 0.16), new MeshStandardMaterial({ map: textTexture({ w: 512, h: 80, bg: '#0a141a', lines: [{ text: label, size: 0.45, color: '#8fd8ff', font: MONO, y: 0.55 }] }) }))
-    tag.position.set(p.x, p.y + 0.85, p.z - 0.41)
+    tag.position.set(p.x - 0.41 * sy, p.y + 0.85, p.z - 0.41 * cy)
     tag.rotation.y = Math.PI + yaw
     this.root.add(tag)
     return screen

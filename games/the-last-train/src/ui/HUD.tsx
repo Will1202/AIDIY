@@ -72,6 +72,9 @@ export function HUD() {
 
 function Subtitles() {
   const subs = useUI((s) => s.subtitles)
+  // 对话框打开时它自己占据画面下方，字幕会叠在对话文字上（手机横屏上尤其明显），先藏起来
+  const talking = useUI((s) => !!s.dialogue)
+  if (talking) return null
   return (
     <div className="subs">
       {subs.map((s) => (

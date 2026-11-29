@@ -20,7 +20,9 @@ body { font-family: var(--serif); -webkit-font-smoothing: antialiased; user-sele
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 canvas { display: block; }
 .stage { position: fixed; inset: 0; }
-.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+/* 只针对游戏主画布（.stage 的直接子元素）：之前写成 .stage canvas，把声呐面板里的波形画布也变成了铺满全屏的绝对定位，
+   三条波形叠在屏幕最上方，每行只剩一根 70px 的滑块 */
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
 .ui { position: absolute; inset: 0; pointer-events: none; }
 .ui .live { pointer-events: auto; }
 .mono { font-family: var(--mono); }
@@ -242,7 +244,7 @@ kbd, .k { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border: 1
 .device input[type='range'] { width: 100%; margin-top: 18px; }
 .device .read { margin-top: 16px; font-size: 15px; letter-spacing: 0.1em; color: #ffcf90; min-height: 24px; }
 .device .read.sonar { color: #8fe4ff; }
-.sonarRow { display: grid; grid-template-columns: 70px 1fr 74px; gap: 14px; align-items: center; margin: 12px 0; font-family: var(--mono); font-size: 12px; color: #8fc8e0; }
+.sonarRow { display: grid; grid-template-columns: 70px minmax(0, 1fr) 74px; gap: 14px; align-items: center; margin: 12px 0; font-family: var(--mono); font-size: 12px; color: #8fc8e0; }
 .sonarRow.ok { color: #c8ffe8; }
 .sonarRow canvas { width: 100%; height: 56px; background: #03090c; border: 1px solid rgba(80, 200, 255, 0.18); }
 .sonarRow .lock { color: rgba(140, 200, 230, 0.4); }
@@ -325,6 +327,14 @@ kbd, .k { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border: 1
   .ending .en { font-size: 14px; margin-bottom: 12px; }
   .ending p { font-size: 13px; line-height: 1.7; margin: 2px 0; }
   .ending .btns { margin-top: 14px; }
+  /* 设备面板（声呐、收音机、键盘锁）：从顶部排起、可滚动，避免居中后上下两头都被裁掉 */
+  .device { place-items: start center; overflow-y: auto; padding: 2vh 0; }
+  .device .box { padding: 14px 20px; }
+  .device .sub2 { margin-bottom: 8px; }
+  .device .read { margin-top: 6px; font-size: 13px; }
+  .sonarRow { margin: 4px 0; gap: 2px 12px; }
+  .sonarRow canvas { height: 32px; }
+  .device input[type='range'] { margin-top: 4px; }
 }
 
 /* 触屏竖屏：提示横过来 */

@@ -69,6 +69,68 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   })
   await sleep(1000)
   await page.screenshot({ path: path.join(out, 'm5-reading.jpg'), type: 'jpeg', quality: 80 })
+  // 设备面板、对话、阅读：检查按钮有没有跑出屏幕（手机上没有 Esc，出屏的“离开”按钮会把人困住）
+  let offscreen = 0
+  const check = async (name) => {
+    await sleep(900)
+    const r = await page.evaluate(() => {
+      // 找出超出视口的可点击元素
+      const out = []
+      for (const b of document.querySelectorAll('button, input')) {
+        const q = b.getBoundingClientRect()
+        if (q.width === 0 || q.height === 0) continue
+        const st = getComputedStyle(b)
+        if (st.visibility === 'hidden' || st.display === 'none') continue
+        if (b.closest('.touchUI') || b.closest('.rotateHint')) continue
+        if (q.bottom > innerHeight + 1 || q.right > innerWidth + 1 || q.top < -1 || q.left < -1) out.push((b.textContent || b.className).trim().slice(0, 14) + ` [${Math.round(q.left)},${Math.round(q.top)},${Math.round(q.right)},${Math.round(q.bottom)}]`)
+      }
+      return out
+    })
+    console.log(name.padEnd(10), r.length ? 'OFFSCREEN: ' + r.join(' | ') : 'ok')
+    if (r.length) offscreen++
+    await page.screenshot({ path: path.join(out, `m7-${name}.jpg`), type: 'jpeg', quality: 80 })
+  }
+  await page.evaluate(async () => {
+    const L = window.__LT, g = L.game
+    await g.loadWorld('station'); g.mode = 'play'; L.play()
+    g.openKeypad ? 0 : 0
+    L.tp(-15.6, 1, 13.6, 0, 0)
+    L.use('locker')
+  })
+  await check('keypad')
+  await page.evaluate(() => { const L = window.__LT; L.game.closeModals ? L.game.closeModals() : 0; L.setUI ? 0 : 0 })
+  await page.evaluate(async () => {
+    const L = window.__LT, g = L.game
+    const { setUI } = { setUI: (o) => window.__LT.ui && 0 }
+    // 关掉键盘，打开收音机
+    document.querySelectorAll('.keypad button').forEach(() => 0)
+    g.closeModals()
+    g.openRadio()
+  })
+  await check('radio')
+  await page.evaluate(async () => {
+    const L = window.__LT, g = L.game
+    g.closeModals()
+    await g.loadWorld('abyss'); g.mode = 'play'; L.play(); L.S.set('abyss.power'); g.world.power = 1
+    g.openSonar()
+  })
+  await check('sonar')
+  await page.evaluate(async () => {
+    const L = window.__LT, g = L.game
+    g.closeModals()
+    await g.loadWorld('station'); g.mode = 'play'; L.play()
+    L.S.give('ticket'); L.S.set('ticket.punched')
+    L.tp(5.4, 1, 3.4, -Math.PI / 2, 0); L.frames(2); L.use('conductor')
+  })
+  const dlg = await page.evaluate(() => !!window.__LT.ui().dialogue)
+  console.log('dialogue open:', dlg)
+  await check('dialogue')
+  await page.evaluate(async () => {
+    const L = window.__LT, g = L.game
+    g.closeModals()
+    g.read({ title: '第 10,957 个夜晚', sub: '异常档案 #003', kind: 'archive', body: ['水已经漫过了站台，售票厅和钟楼。我仍然每天准时打开信号灯。', '外面的那瓣沉船，船身上写着「零号」。它不是船，是一节车厢。我没有告诉任何人。', '三座声碑每晚都在唱同一句话。我把它的频率记在了碑上，好让以后的人能听懂：', '「末班车总会来的。它总会来。只是没有人上车。」', '——值班员 · 第 10,957 天'] })
+  })
+  await check('reading')
   // 竖屏：应当只看到“请把手机横过来”
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: false })
   await sleep(800)
@@ -76,7 +138,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   console.log('portrait rotate hint:', rot)
   await page.screenshot({ path: path.join(out, 'm6-portrait.jpg'), type: 'jpeg', quality: 80 })
   console.log('errors', errors)
-  if (errors.length || rot !== 'flex') process.exitCode = 1
+  if (errors.length || rot !== 'flex' || offscreen) process.exitCode = 1
   await browser.close()
 })().catch((e) => {
   console.error(e)

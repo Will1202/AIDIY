@@ -125,7 +125,20 @@ export class Train {
     const glass = glassMat(0xa8c0d0, 0.12)
     glass.envMapIntensity = 0.9
     this.lampMat = glowMat(0xffe3b0, 3)
-    this.windowGlowMat = glowMat(0xffc884, 0.0)
+    // 机车侧窗：之前是一整块平涂的暖光，近看像一张白纸。改成看得出驾驶室里面的样子：
+    // 顶灯的光斑、下方的仪表台和几颗表盘的光点、座椅靠背的剪影、一道斜的反光、深色窗框
+    const cabWin = makeTex('cabWindow', 96, (u, v) => {
+      if (u < 0.035 || u > 0.965 || v < 0.05 || v > 0.95) return [0.04, 0.035, 0.03]
+      let k = 0.22 + v * 0.5 + Math.exp(-((u - 0.5) ** 2) * 12 - (v - 0.9) ** 2 * 30) * 0.6
+      k *= 0.42 + 0.58 * Math.min(1, Math.max(0, (v - 0.24) / 0.1)) // 仪表台：下沿柔和过渡
+      // 座椅靠背：圆顶的剪影
+      const inSeat = (u > 0.13 && u < 0.29 && v > 0.12 && v < 0.46) || (u - 0.21) ** 2 + ((v - 0.46) * 1.2) ** 2 < 0.0064
+      if (inSeat) k *= 0.3
+      for (const gx of [0.58, 0.69, 0.8]) if ((u - gx) ** 2 + ((v - 0.22) * 0.8) ** 2 < 0.0011) k = 1.1
+      const streak = Math.abs(u - v * 0.6 - 0.32) < 0.035 ? 0.1 : 0
+      return [k + streak * 0.8, k * 0.8 + streak, k * 0.58 + streak * 1.2]
+    })
+    this.windowGlowMat = glowMat(0xffc884, 0.0, cabWin)
     this.tailWinMat = new MeshStandardMaterial({ color: 0x05070a, emissive: 0x18202c, emissiveIntensity: 0.6, roughness: 0.15, metalness: 0.2 })
 
     // ---------- 客车车厢外壳（窗户是真的开口，车门处整段断开） ----------

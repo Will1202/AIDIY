@@ -48,6 +48,8 @@ export default function App() {
       <div className="ui"><PhotoPanel /></div>
       {screen === 'ending' && <Ending />}
       <CreditsRoll />
+      {/* 竖着拿手机时盖住画面：双摇杆操作和画面构图都是按横屏设计的（只在触屏竖屏时由 CSS 显示） */}
+      <div className="rotateHint" aria-hidden="true"><div><i>⟲</i><b>请把手机横过来</b><small>ROTATE YOUR PHONE</small></div></div>
       <Loading />
     </div>
   )

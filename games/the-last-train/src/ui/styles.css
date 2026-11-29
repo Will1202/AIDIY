@@ -287,3 +287,48 @@ kbd, .k { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border: 1
   .inv, .arch { grid-template-columns: 1fr; }
   .menu { padding-left: 7vw; }
 }
+
+/* ---------------- 手机横屏等矮屏幕（高度 ≤ 520px） ----------------
+   之前在 844×390 的手机横屏上：主菜单标题被顶出屏幕、菜单项完全看不见；暂停菜单的物品预览和底部选项溢出；
+   操作说明卡压在字幕上。这里整体收紧尺寸与间距。 */
+@media (max-height: 520px) {
+  .menu { padding: 0 0 5vh 6vw; }
+  .menu .title { margin-bottom: 3vh; }
+  .menu .title .en { font-size: clamp(26px, 9vh, 44px); }
+  .menu .title .cn { margin-top: 8px; font-size: 12px; }
+  .menu nav { width: min(300px, 60vw); }
+  .menu .mi { padding: 5px 0; font-size: 14px; }
+  .menu .foot { bottom: 3vh; font-size: 9px; line-height: 1.6; }
+  .panel { padding: 4vh 28px 24px; }
+  .panel h2 { font-size: 24px; margin: 4px 0 14px; }
+  .pause { grid-template-columns: 190px 1fr; }
+  .pause aside { padding: 3vh 0 2vh 22px; }
+  .pause aside .wn { font-size: 11px; }
+  .pause aside .we { margin-bottom: 10px; font-size: 12px; }
+  .pause aside .mi { font-size: 13px; padding: 4px 0; }
+  .pause aside .pt { margin-top: 6px; }
+  .pause main { padding: 3vh 3vw 3vh 24px; }
+  .pause main h2 { font-size: 24px; margin: 0 0 12px; }
+  .inv { gap: 18px; }
+  .inv .grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+  .viewer { min-height: 0; }
+  .viewer .c3 { height: 38vh; }
+  .viewer .info { padding: 10px 14px 12px; }
+  .viewer .info h3 { font-size: 15px; margin-bottom: 6px; }
+  .viewer .info p { font-size: 12px; line-height: 1.6; }
+  .subs { bottom: 8vh; }
+  .controlsCard { bottom: auto; top: 12vh; gap: 16px; padding: 8px 16px; font-size: 11px; }
+  .hint { top: 30vh; font-size: 12px; padding: 8px 14px; }
+}
+
+/* 触屏竖屏：提示横过来 */
+.rotateHint { display: none; position: fixed; inset: 0; z-index: 200; background: #05070b; align-items: center; justify-content: center; text-align: center; pointer-events: auto; }
+.rotateHint > div { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.rotateHint i { font-style: normal; font-size: 54px; color: var(--accent); animation: rotHint 2.4s var(--ease) infinite; }
+.rotateHint b { font-weight: 500; font-size: 18px; letter-spacing: 0.4em; color: var(--ivory); }
+.rotateHint small { font-family: var(--mono); font-size: 10px; letter-spacing: 0.3em; color: var(--ivory-faint); }
+@keyframes rotHint { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 900px) {
+  .rotateHint { display: flex; }
+}
+

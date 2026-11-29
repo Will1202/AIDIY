@@ -74,6 +74,10 @@ const WORLDS: [string, new () => World][] = [
 
 describe('textured planes are not buried in other geometry', () => {
   beforeEach(() => resetState())
+  it('train', () => {
+    const g = mockGame()
+    expect(occluded(g.train.group)).toEqual([])
+  })
   for (const [name, W] of WORLDS) {
     it(name, async () => {
       const g = mockGame()

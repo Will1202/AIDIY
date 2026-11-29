@@ -16,7 +16,8 @@
     "e2e:audio": "npm run build && node scripts/browser/audio.cjs dist",
     "e2e:tour": "npm run build && node scripts/browser/tour.cjs dist .shots/tour",
     "e2e:textfit": "npm run build && node scripts/browser/textfit.cjs dist",
-    "e2e:mobile": "npm run build && node scripts/browser/mobile.cjs dist .shots/mobile"
+    "e2e:mobile": "npm run build && node scripts/browser/mobile.cjs dist .shots/mobile",
+    "e2e:touch": "npm run build && node scripts/browser/touch.cjs dist"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.0",

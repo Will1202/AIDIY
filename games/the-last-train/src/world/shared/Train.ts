@@ -2,7 +2,7 @@
 // 车厢坐标：地板 y = 1.0，内部 x ∈ [-10, 10]，z ∈ [-1.4, 1.4]，车门在 +Z 一侧 x = ±5.5。
 import {
   AdditiveBlending, InstancedMesh, Matrix4, ShaderMaterial, Vector2, BufferGeometry, Float32BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
-  PointLight, Shape, SphereGeometry, SpotLight, TorusGeometry, type Material,
+  CircleGeometry, PointLight, Shape, SphereGeometry, SpotLight, TorusGeometry, type Material,
 } from 'three'
 import { CollisionWorld, type Collider } from '../../physics/collision'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs } from './kit'
@@ -563,10 +563,10 @@ export class Train {
     const deskTop = new Mesh(boxGeo(1.1, 0.05, 2.5), brass)
     deskTop.position.set(16.9, FLOOR_Y + 1.02, 0)
     cab.add(deskTop)
-    // 仪表板：深色面板上一排五块背光仪表（刻度、红区、黄铜表圈、指针），之前是五个浮在半空的发光圆片
-    const panel = new Mesh(boxGeo(0.05, 0.38, 2.2), dark)
-    panel.position.set(16.47, FLOOR_Y + 1.25, 0)
-    cab.add(panel)
+    // 仪表板与前墙细节：全部合批成几块静态网格、不投影（驾驶室内的小零件，阴影看不出来，单独成网格会多出几十次绘制）
+    const CB = new Batcher()
+    // 深色面板上一排五块背光仪表（刻度、红区、黄铜表圈、指针）
+    CB.box(dark, 16.47, FLOOR_Y + 1.25, 0, 0.05, 0.38, 2.2, 0, 1, false)
     const dialTex = makeTex('gaugeDial', 128, (u, v) => {
       const x = u - 0.5, y = v - 0.5
       const r = Math.hypot(x, y)
@@ -581,55 +581,32 @@ export class Train {
       const k = 0.88 - r * 0.25
       return [k, k * 0.94, k * 0.8]
     })
-    const bezel = new TorusGeometry(0.092, 0.012, 8, 28)
+    const faceA = std({ color: 0xffffff, map: dialTex, emissive: 0xffd890, emissiveMap: dialTex, emissiveIntensity: 0.55, rough: 0.35 })
+    const faceB = std({ color: 0xffffff, map: dialTex, emissive: 0xff9050, emissiveMap: dialTex, emissiveIntensity: 0.55, rough: 0.35 })
+    const needleM = std({ color: 0x1a0e08, rough: 0.5 })
+    const needleGeo = boxGeo(0.004, 0.07, 0.008)
+    needleGeo.translate(0, 0.03, 0)
     for (let i = 0; i < 5; i++) {
-      const z = -0.8 + i * 0.4
-      const face = std({ color: 0xffffff, map: dialTex, emissive: i === 2 ? 0xff9050 : 0xffd890, emissiveMap: dialTex, emissiveIntensity: 0.55, rough: 0.35 })
-      const gauge = new Mesh(new CylinderGeometry(0.09, 0.09, 0.02, 28), [brass, face, brass])
-      gauge.rotation.z = Math.PI / 2
-      gauge.position.set(16.43, FLOOR_Y + 1.25, z)
-      cab.add(gauge)
-      const ring = new Mesh(bezel, brass)
-      ring.rotation.y = Math.PI / 2
-      ring.position.set(16.42, FLOOR_Y + 1.25, z)
-      cab.add(ring)
-      const needle = new Mesh(boxGeo(0.004, 0.07, 0.008), std({ color: 0x1a0e08, rough: 0.5 }))
-      needle.geometry.translate(0, 0.03, 0)
-      needle.rotation.x = [0.9, -0.4, 1.6, 0.2, -1.1][i]
-      needle.position.set(16.415, FLOOR_Y + 1.25, z)
-      cab.add(needle)
+      const z = -0.8 + i * 0.4, y = FLOOR_Y + 1.25
+      CB.add(new CylinderGeometry(0.09, 0.09, 0.02, 28), brass, trs(16.43, y, z, 0, 0, Math.PI / 2), false)
+      CB.add(new CircleGeometry(0.088, 28), i === 2 ? faceB : faceA, trs(16.419, y, z, 0, -Math.PI / 2, 0), false)
+      CB.add(new TorusGeometry(0.092, 0.012, 8, 28), brass, trs(16.42, y, z, 0, Math.PI / 2, 0), false)
+      CB.add(needleGeo, needleM, trs(16.413, y, z, [0.9, -0.4, 1.6, 0.2, -1.1][i], 0, 0), false)
     }
-    // 驾驶室前墙：像蒸汽机车的锅炉后板——两扇圆形瞭望窗、黄铜管路、阀门手轮、铭牌（之前是一整面空墙）
+    // 前墙：像蒸汽机车的锅炉后板——两扇圆形瞭望窗、黄铜管路、阀门手轮、铭牌（之前是一整面空墙）
     const specGlass = new MeshStandardMaterial({ color: 0x06080c, roughness: 0.05, metalness: 0.9, emissive: 0x4a3048, emissiveIntensity: 0.5, envMapIntensity: 2 })
+    const valveM = std({ color: 0x8a1c14, rough: 0.4 })
     for (const z of [-0.85, 0.85]) {
-      const win = new Mesh(new CylinderGeometry(0.26, 0.26, 0.02, 28), specGlass)
-      win.rotation.z = Math.PI / 2
-      win.position.set(17.59, FLOOR_Y + 2.05, z)
-      cab.add(win)
-      const rim = new Mesh(new TorusGeometry(0.27, 0.035, 8, 32), brass)
-      rim.rotation.y = Math.PI / 2
-      rim.position.set(17.58, FLOOR_Y + 2.05, z)
-      cab.add(rim)
+      CB.add(new CylinderGeometry(0.26, 0.26, 0.02, 28), specGlass, trs(17.59, FLOOR_Y + 2.05, z, 0, 0, Math.PI / 2), false)
+      CB.add(new TorusGeometry(0.27, 0.035, 8, 32), brass, trs(17.58, FLOOR_Y + 2.05, z, 0, Math.PI / 2, 0), false)
     }
     for (const z of [-0.28, 0.28]) {
-      const pipe = new Mesh(new CylinderGeometry(0.035, 0.035, 1.9, 10), brass)
-      pipe.position.set(17.52, FLOOR_Y + 1.5, z)
-      cab.add(pipe)
-      const wheel = new Mesh(new TorusGeometry(0.11, 0.015, 6, 20), std({ color: 0x8a1c14, rough: 0.4 }))
-      wheel.rotation.y = Math.PI / 2
-      wheel.position.set(17.46, FLOOR_Y + 1.85, z)
-      cab.add(wheel)
-      for (const a of [0, Math.PI / 2]) {
-        const spoke = new Mesh(boxGeo(0.01, 0.22, 0.01), std({ color: 0x8a1c14, rough: 0.4 }))
-        spoke.rotation.x = a
-        spoke.position.set(17.46, FLOOR_Y + 1.85, z)
-        cab.add(spoke)
-      }
+      CB.add(new CylinderGeometry(0.035, 0.035, 1.9, 10), brass, trs(17.52, FLOOR_Y + 1.5, z), false)
+      CB.add(new TorusGeometry(0.11, 0.015, 6, 20), valveM, trs(17.46, FLOOR_Y + 1.85, z, 0, Math.PI / 2, 0), false)
+      for (const a of [0, Math.PI / 2]) CB.add(boxGeo(0.01, 0.22, 0.01), valveM, trs(17.46, FLOOR_Y + 1.85, z, a, 0, 0), false)
     }
-    const hpipe = new Mesh(new CylinderGeometry(0.03, 0.03, 2.6, 10), brass)
-    hpipe.rotation.x = Math.PI / 2
-    hpipe.position.set(17.54, FLOOR_Y + 1.6, 0)
-    cab.add(hpipe)
+    CB.add(new CylinderGeometry(0.03, 0.03, 2.6, 10), brass, trs(17.54, FLOOR_Y + 1.6, 0, Math.PI / 2, 0, 0), false)
+    CB.build(cab, 'cabDetail')
     const plateTex = textTexture({ w: 512, h: 160, bg: '#c29a56', border: '#5a3a1a', lines: [{ text: '0000 · 零号线', size: 0.34, color: '#2a1a0a', y: 0.42, weight: '700' }, { text: 'LINE ZERO WORKS · NO. 0', size: 0.14, color: '#4a2a10', font: MONO, y: 0.78 }] })
     const plate = new Mesh(new PlaneGeometry(0.46, 0.15), new MeshStandardMaterial({ map: plateTex, metalness: 0.6, roughness: 0.35 }))
     plate.position.set(17.595, FLOOR_Y + 2.2, 0)

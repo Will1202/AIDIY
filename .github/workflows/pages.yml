@@ -38,6 +38,38 @@ jobs:
           cache: npm
           cache-dependency-path: '*/*/package-lock.json'
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # THE LAST TRAIN's CC0 textures and models (Poly Haven) are not stored in the repository:
+      # they are fetched and recompressed here, and cached between runs. If the fetch fails the
+      # game falls back to its procedural materials, so it never blocks the deploy.
+      - name: Restore THE LAST TRAIN assets
+        id: ltassets
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            games/the-last-train/public/tex
+            games/the-last-train/public/models
+          key: ltrain-assets-${{ hashFiles('games/the-last-train/assets.json', 'games/the-last-train/scripts/fetch_assets.py') }}
+
+      - name: Fetch THE LAST TRAIN assets
+        if: steps.ltassets.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet pillow
+          python -I games/the-last-train/scripts/fetch_assets.py games/the-last-train/public --marker games/the-last-train/.assets-complete
+
+      - name: Cache THE LAST TRAIN assets
+        if: steps.ltassets.outputs.cache-hit != 'true' && hashFiles('games/the-last-train/.assets-complete') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            games/the-last-train/public/tex
+            games/the-last-train/public/models
+          key: ${{ steps.ltassets.outputs.cache-primary-key }}
+
       - name: Test and build every work
         run: |
           set -e

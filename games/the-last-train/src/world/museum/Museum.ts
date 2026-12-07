@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, trs, yieldFrame } from '../shared/kit'
+import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, fbm, makeTex } from '../shared/textures'
 import { textTexture, MONO } from '../shared/text'
 import { itemModel } from '../shared/itemModels'
@@ -30,6 +31,9 @@ const ANA_TARGET = v3(-13.2, 2.9, 27.4)
 const TURN = v3(40, Y, 10)
 const SPOT = v3(35.2, 3.3, 10)
 const SOLUTION = 0
+
+const MUSEUM_PBR = ['marble_01', 'beige_wall_001', 'walnut_veneer', 'dark_paneled_wood', 'leather_red_02']
+const MUSEUM_MODELS = ['bronze_whale_statue', 'marble_bust_01', 'Chandelier_02', 'vintage_grandfather_clock_01']
 
 export class Museum extends World {
   readonly id = 'museum' as const
@@ -82,20 +86,23 @@ export class Museum extends World {
   async build() {
     const R = this.root
     const B = new Batcher()
-    const marble = std({ color: 0xe8e2d8, map: TEX.marble(), rough: 0.18, env: 1.4 })
-    const wall = std({ color: 0xece4d4, map: TEX.plaster(), rough: 0.9 })
-    const dado = std({ color: 0x3a2418, map: TEX.wood(), rough: 0.55 })
-    const wallDark = std({ color: 0x5a2a28, rough: 0.9 })
+    // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
+    await Promise.all([preloadPbr(MUSEUM_PBR), preloadModels(MUSEUM_MODELS)])
+    const marble = surface('marble_01', { color: 0xfffaf2, rough: 0.5, env: 1.4, repeat: 0.4, fallback: { color: 0xe8e2d8, map: TEX.marble(), rough: 0.18, env: 1.4 } })
+    const wall = surface('beige_wall_001', { color: 0xfbf2e2, rough: 1, repeat: 0.4, fallback: { color: 0xece4d4, map: TEX.plaster(), rough: 0.9 } })
+    const dado = surface('walnut_veneer', { color: 0x7a5844, rough: 0.8, repeat: 0.8, fallback: { color: 0x3a2418, map: TEX.wood(), rough: 0.55 } })
+    const wallDark = surface('beige_wall_001', { color: 0xb05c52, rough: 1, repeat: 0.4, fallback: { color: 0x5a2a28, rough: 0.9 } })
     const gold = std({ color: 0xc9a35a, rough: 0.3, metal: 1, map: TEX.brushed() })
     const velvet = std({ color: 0x6a1a1c, rough: 1 })
-    const wood = std({ color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 })
+    const wood = surface('walnut_veneer', { color: 0x9a7058, rough: 0.8, repeat: 0.8, fallback: { color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 } })
+    const doorWood = surface('dark_paneled_wood', { color: 0xc8a088, rough: 0.9, repeat: 0.5, fallback: { color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 } })
     const glass = new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.12, depthWrite: false, clearcoat: 1, envMapIntensity: 2 })
     this.tm = {
       dado,
-      panel: std({ color: 0x5a3a26, map: TEX.wood(), rough: 0.45 }),
+      panel: surface('walnut_veneer', { color: 0xa87c60, rough: 0.75, repeat: 1, fallback: { color: 0x5a3a26, map: TEX.wood(), rough: 0.45 } }),
       gold,
       base: std({ color: 0x1c1410, rough: 0.5 }),
-      cornice: std({ color: 0xf4ecdc, map: TEX.plaster(), rough: 0.85 }),
+      cornice: surface('beige_wall_001', { color: 0xfffaf0, rough: 1, repeat: 0.5, fallback: { color: 0xf4ecdc, map: TEX.plaster(), rough: 0.85 } }),
     }
 
     // ---------- 站台 + 长廊展厅 ----------
@@ -181,12 +188,26 @@ export class Museum extends World {
       B.add(new SphereGeometry(0.13, 12, 8), bulb, trs(x, 5.12, 9))
     }
     // 观画长凳（皮面 + 木腿），背对列车、面向画墙
-    const leather = std({ color: 0x3a1a14, rough: 0.55 })
+    const leather = surface('leather_red_02', { color: 0xa06050, rough: 0.9, repeat: 1.5, fallback: { color: 0x3a1a14, rough: 0.55 } })
     for (const x of [-27, -11, 11, 27]) {
       B.box(leather, x, Y + 0.44, 7.6, 2.0, 0.1, 0.55)
       B.box(dado, x, Y + 0.36, 7.6, 2.04, 0.06, 0.59)
       for (const dx of [-0.85, 0.85]) B.box(dado, x + dx, Y + 0.17, 7.6, 0.12, 0.34, 0.45)
       this.col.slab(x, 7.6, 2.04, 0.59, Y, Y + 0.5, { surface: 'wood', tag: 'bench' })
+    }
+    // 道具（CC0）：西侧长廊中央的青铜鲸（这趟旅程里的那头鲸），圆厅门口两尊大理石胸像，长廊吊灯
+    B.box(marble, -19, Y + 0.3, 9.4, 1.6, 0.6, 2.2)
+    B.box(gold, -19, Y + 0.61, 9.4, 1.66, 0.03, 2.26)
+    placeModel(R, 'bronze_whale_statue', { x: -19, y: Y + 0.62, z: 9.4, rotY: Math.PI * 0.85, scale: 1.35 })
+    this.col.slab(-19, 9.4, 1.6, 2.2, Y, Y + 2.0, { tag: 'statue', walkable: false })
+    for (const sx of [-1, 1]) {
+      B.box(marble, sx * 2.8, Y + 0.55, 13.4, 0.5, 1.1, 0.5)
+      B.box(gold, sx * 2.8, Y + 1.11, 13.4, 0.56, 0.03, 0.56)
+      placeModel(R, 'marble_bust_01', { x: sx * 2.8, y: Y + 1.12, z: 13.4, rotY: Math.PI + sx * 0.25, scale: 1.45 })
+      this.col.slab(sx * 2.8, 13.4, 0.5, 0.5, Y, Y + 1.8, { tag: 'bust', walkable: false })
+    }
+    for (const x of [-22.5, -12.5, 12.5, 22.5]) {
+      placeModel(R, 'Chandelier_02', { x, y: 5.2, z: 9, scale: 1.6, cast: false, glow: { match: 'bulb', color: 0xffd8a0, intensity: 6 } })
     }
     await yieldFrame()
 
@@ -256,7 +277,7 @@ export class Museum extends World {
       R.add(this.pedestalItems[i])
     })
     // 馆长之门（北门，基座全部归位后升起）
-    this.curatorDoor = new Mesh(boxGeo(3.2, 5.2, 0.3), wood)
+    this.curatorDoor = new Mesh(boxGeo(3.2, 5.2, 0.3), doorWood)
     this.curatorDoor.position.set(0, Y + 2.6, ROT.z + ROT.r)
     R.add(this.curatorDoor)
     this.curatorCol = this.col.slab(0, ROT.z + ROT.r, 3.2, 0.4, Y, Y + 5.2, { tag: 'curatorDoor', walkable: false })
@@ -479,6 +500,9 @@ export class Museum extends World {
     R.add(lamp)
     this.displayCase(B, marble, gold, glass, 'wristwatch', v3(43.6, Y, 14.2))
     this.plaque(v3(42.6, Y, 14.2), '停走的手表', '我在站台等了一整夜。钟一直没有走。')
+    // 角落里的落地钟（CC0 模型），指针停在零点
+    placeModel(R, 'vintage_grandfather_clock_01', { x: 45.5, y: Y, z: 5.4, rotY: -Math.PI / 2 })
+    this.col.slab(45.5, 5.4, 0.45, 0.65, Y, Y + 2.2, { tag: 'clock', walkable: false })
     await yieldFrame()
 
     // ---------- 镜厅 + 镜中世界 ----------

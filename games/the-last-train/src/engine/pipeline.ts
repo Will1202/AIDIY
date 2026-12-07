@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, Color, Float32BufferAttribute, HalfFloatType, LinearFilter, Mesh, NoToneMapping, OrthographicCamera, PCFShadowMap,
-  ShaderMaterial, SRGBColorSpace, Vector2, WebGLRenderTarget, type Camera, type Scene, type Texture, type WebGLRenderer,
+  BufferGeometry, Color, DepthTexture, Float32BufferAttribute, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoToneMapping, OrthographicCamera, PCFShadowMap,
+  ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderTarget, type Camera, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer,
 } from 'three'
 import type { QualityPreset } from './quality'
 
@@ -31,18 +31,20 @@ export interface FxState {
   eyes: number
   /** 异常故障闪烁 */
   glitch: number
+  /** 环境光遮蔽强度（0 = 关），每个世界可以单独调 */
+  ao: number
 }
 
 export const defaultFx = (): FxState => ({
   exposure: 1, bloom: 0.55, bloomThreshold: 1.1, vignette: 0.45, grain: 0.03, chroma: 0.0006, fade: 0, flash: new Color(0, 0, 0),
-  saturation: 1, contrast: 1.03, tint: new Color(1, 1, 1), lift: new Color(0, 0, 0), freeze: 0, underwater: 0, letterbox: 0, eyes: 1, glitch: 0,
+  saturation: 1, contrast: 1.03, tint: new Color(1, 1, 1), lift: new Color(0, 0, 0), freeze: 0, underwater: 0, letterbox: 0, eyes: 1, glitch: 0, ao: 0.85,
 })
 
 export function copyFx(dst: FxState, src: FxState) {
   dst.exposure = src.exposure; dst.bloom = src.bloom; dst.bloomThreshold = src.bloomThreshold; dst.vignette = src.vignette
   dst.grain = src.grain; dst.chroma = src.chroma; dst.fade = src.fade; dst.flash.copy(src.flash); dst.saturation = src.saturation
   dst.contrast = src.contrast; dst.tint.copy(src.tint); dst.lift.copy(src.lift); dst.freeze = src.freeze; dst.underwater = src.underwater
-  dst.letterbox = src.letterbox; dst.eyes = src.eyes; dst.glitch = src.glitch
+  dst.letterbox = src.letterbox; dst.eyes = src.eyes; dst.glitch = src.glitch; dst.ao = src.ao
 }
 
 /** 线性插值两个调色状态（世界切换时平滑过渡） */
@@ -53,6 +55,7 @@ export function lerpFx(dst: FxState, a: FxState, b: FxState, t: number) {
   dst.saturation = l(a.saturation, b.saturation); dst.contrast = l(a.contrast, b.contrast)
   dst.tint.copy(a.tint).lerp(b.tint, t); dst.lift.copy(a.lift).lerp(b.lift, t)
   dst.underwater = l(a.underwater, b.underwater)
+  dst.ao = l(a.ao, b.ao)
 }
 
 const VERT = /* glsl */ `
@@ -107,10 +110,74 @@ void main() {
 }
 `
 
+// 环境光遮蔽（半分辨率）：从深度重建观察空间位置，法线取自屏幕导数（场景大多是平面，正合适），
+// 在法线半球里取样，被遮挡的比例越高越暗；远处淡出，避免大建筑边缘出现光晕
+const AO = /* glsl */ `
+uniform sampler2D tDepth;
+uniform mat4 uProj, uInvProj;
+uniform float uRadius, uSamples;
+uniform vec3 uKernel[16];
+varying vec2 vUv;
+vec3 viewPos(vec2 uv) {
+  float d = texture2D(tDepth, uv).r;
+  vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+  return v.xyz / v.w;
+}
+float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  float d = texture2D(tDepth, vUv).r;
+  if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
+  vec3 P = viewPos(vUv);
+  vec3 N = normalize(cross(dFdx(P), dFdy(P)));
+  if (dot(N, P) > 0.0) N = -N;
+  float a = hash(gl_FragCoord.xy) * 6.2831853;
+  vec3 rnd = vec3(cos(a), sin(a), 0.0);
+  vec3 T = normalize(rnd - N * dot(rnd, N));
+  mat3 TBN = mat3(T, cross(N, T), N);
+  float r = uRadius * clamp(-P.z * 0.1, 0.55, 1.4);
+  float occ = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (float(i) >= uSamples) break;
+    vec3 Q = P + TBN * uKernel[i] * r;
+    vec4 c = uProj * vec4(Q, 1.0);
+    vec2 suv = c.xy / c.w * 0.5 + 0.5;
+    float sz = viewPos(clamp(suv, vec2(0.001), vec2(0.999))).z;
+    float range = smoothstep(0.0, 1.0, r / max(abs(P.z - sz), 1e-4));
+    occ += step(Q.z + 0.025, sz) * range;
+  }
+  float ao = pow(1.0 - occ / uSamples, 1.7);
+  ao = mix(1.0, ao, smoothstep(90.0, 35.0, -P.z));
+  gl_FragColor = vec4(vec3(ao), 1.0);
+}
+`
+
+// 遮蔽模糊：按深度加权的 3×3（间隔 2 像素），保留物体边缘
+const AO_BLUR = /* glsl */ `
+uniform sampler2D tAo, tDepth;
+uniform mat4 uInvProj;
+uniform vec2 uTexel;
+varying vec2 vUv;
+float vz(vec2 uv) { vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).r * 2.0 - 1.0, 1.0); return v.z / v.w; }
+void main() {
+  float cz = vz(vUv);
+  float sum = 0.0, wsum = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(float(x), float(y)) * uTexel * 2.0;
+    float w = exp(-abs(vz(vUv + o) - cz) * 4.0 / max(-cz * 0.05, 0.05));
+    sum += texture2D(tAo, vUv + o).r * w;
+    wsum += w;
+  }
+  gl_FragColor = vec4(vec3(sum / max(wsum, 1e-4)), 1.0);
+}
+`
+
 // 最终合成：色散 → Bloom → 曝光 → ACES → 调色 → 时间冻结 / 水下 → 暗角 → 黑边 / 睁眼 → 颗粒
 const COMPOSITE = /* glsl */ `
 uniform sampler2D tHdr;
 uniform sampler2D tBloom;
+uniform sampler2D tAo;
+uniform float uAo;
+uniform float uAoView;
 uniform float uHasBloom;
 uniform vec2 uRes;
 uniform float uTime;
@@ -150,6 +217,8 @@ void main() {
     for (int i = 1; i <= 6; i++) acc += texture2D(tHdr, uv - cc * float(i) * 0.006 * uFreeze).rgb;
     col = mix(col, acc / 6.0, 0.45 * uFreeze);
   }
+  if (uAo > 0.0) col *= mix(1.0, texture2D(tAo, uv).r, uAo);
+  if (uAoView > 0.5) { gl_FragColor = vec4(vec3(texture2D(tAo, uv).r), 1.0); return; }
   if (uHasBloom > 0.5) col += texture2D(tBloom, uv).rgb * uBloom;
   col *= uExposure;
   col = aces(col);
@@ -205,12 +274,18 @@ export class Pipeline {
   private hdr: WebGLRenderTarget
   private down: WebGLRenderTarget[] = []
   private up: WebGLRenderTarget[] = []
+  private aoRt: WebGLRenderTarget | null = null
+  private aoBlurRt: WebGLRenderTarget | null = null
   private readonly dp: Pass
   private readonly upp: Pass
   private readonly cp: Pass
+  private readonly aop: Pass
+  private readonly aobp: Pass
   private w = 2
   private h = 2
   readonly size = new Vector2(2, 2)
+  /** 调试：直接显示环境光遮蔽缓冲 */
+  aoView = false
 
   constructor(readonly renderer: WebGLRenderer, private q: QualityPreset) {
     renderer.autoClear = false
@@ -224,8 +299,20 @@ export class Pipeline {
       new Pass(new ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false }))
     this.dp = mk(DOWN, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uPrefilter: { value: 0 }, uThreshold: { value: 1.1 } })
     this.upp = mk(UP, { tLow: { value: null }, tHigh: { value: null }, uTexel: { value: new Vector2() } })
+    // 半球取样核：越往后越长，靠近中心的样本更密
+    const kernel: Vector3[] = []
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    for (let i = 0; i < 16; i++) {
+      const v = new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 0.9 + 0.1).normalize()
+      const k = i / 16
+      v.multiplyScalar(0.12 + 0.88 * k * k)
+      kernel.push(v)
+    }
+    this.aop = mk(AO, { tDepth: { value: null }, uProj: { value: new Matrix4() }, uInvProj: { value: new Matrix4() }, uRadius: { value: 1.0 }, uSamples: { value: 10 }, uKernel: { value: kernel } })
+    this.aobp = mk(AO_BLUR, { tAo: { value: null }, tDepth: { value: null }, uInvProj: { value: new Matrix4() }, uTexel: { value: new Vector2() } })
     this.cp = mk(COMPOSITE, {
-      tHdr: { value: null }, tBloom: { value: null }, uHasBloom: { value: 1 }, uRes: { value: new Vector2() }, uTime: { value: 0 },
+      tHdr: { value: null }, tBloom: { value: null }, tAo: { value: null }, uAo: { value: 0 }, uAoView: { value: 0 }, uHasBloom: { value: 1 }, uRes: { value: new Vector2() }, uTime: { value: 0 },
       uExposure: { value: 1 }, uBloom: { value: 0.5 }, uVignette: { value: 0.5 }, uGrain: { value: 0.04 }, uChroma: { value: 0.001 },
       uFade: { value: 0 }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uFlash: { value: new Color() }, uTint: { value: new Color(1, 1, 1) },
       uLift: { value: new Color() }, uFreeze: { value: 0 }, uUnderwater: { value: 0 }, uLetterbox: { value: 0 }, uEyes: { value: 1 }, uGlitch: { value: 0 },
@@ -235,6 +322,11 @@ export class Pipeline {
   private makeHdr() {
     const t = new WebGLRenderTarget(this.w, this.h, { type: HalfFloatType, samples: this.q.msaa, depthBuffer: true, minFilter: LinearFilter, magFilter: LinearFilter })
     t.texture.generateMipmaps = false
+    // 深度贴图给环境光遮蔽用（多重采样时 three 会把深度一并解析到这张贴图）
+    const dt = new DepthTexture(this.w, this.h)
+    dt.type = FloatType
+    dt.minFilter = dt.magFilter = NearestFilter
+    t.depthTexture = dt
     return t
   }
 
@@ -264,6 +356,16 @@ export class Pipeline {
     for (const t of [...this.down, ...this.up]) t.dispose()
     this.down = []
     this.up = []
+    this.aoRt?.dispose()
+    this.aoBlurRt?.dispose()
+    this.aoRt = this.aoBlurRt = null
+    if (this.q.ao > 0) {
+      const o = { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }
+      const aw = Math.max(2, this.w >> 1), ah = Math.max(2, this.h >> 1)
+      this.aoRt = new WebGLRenderTarget(aw, ah, o)
+      this.aoBlurRt = new WebGLRenderTarget(aw, ah, o)
+      this.aoRt.texture.generateMipmaps = this.aoBlurRt.texture.generateMipmaps = false
+    }
     let bw = this.w, bh = this.h
     for (let i = 0; i < this.q.bloomLevels; i++) {
       bw = Math.max(1, bw >> 1)
@@ -309,8 +411,29 @@ export class Pipeline {
       }
       bloom = low
     }
+    // 环境光遮蔽
+    const persp = (camera as PerspectiveCamera).isPerspectiveCamera
+    let aoOn = false
+    if (this.aoRt && this.aoBlurRt && persp && fx.ao > 0.01 && this.hdr.depthTexture) {
+      const am = this.aop.material.uniforms
+      am.tDepth.value = this.hdr.depthTexture
+      ;(am.uProj.value as Matrix4).copy(camera.projectionMatrix)
+      ;(am.uInvProj.value as Matrix4).copy(camera.projectionMatrixInverse)
+      am.uSamples.value = this.q.ao
+      this.aop.render(r, this.aoRt)
+      const bm = this.aobp.material.uniforms
+      bm.tAo.value = this.aoRt.texture
+      bm.tDepth.value = this.hdr.depthTexture
+      ;(bm.uInvProj.value as Matrix4).copy(camera.projectionMatrixInverse)
+      bm.uTexel.value.set(1 / this.aoRt.width, 1 / this.aoRt.height)
+      this.aobp.render(r, this.aoBlurRt)
+      aoOn = true
+    }
     const u = this.cp.material.uniforms
     u.tHdr.value = this.hdr.texture
+    u.tAo.value = aoOn ? this.aoBlurRt!.texture : null
+    u.uAo.value = aoOn ? fx.ao : 0
+    u.uAoView.value = this.aoView && aoOn ? 1 : 0
     u.tBloom.value = bloom
     u.uHasBloom.value = bloom ? 1 : 0
     u.uRes.value.copy(this.size)
@@ -337,6 +460,10 @@ export class Pipeline {
 
   dispose() {
     this.hdr.dispose()
+    this.aoRt?.dispose()
+    this.aoBlurRt?.dispose()
+    this.aop.material.dispose()
+    this.aobp.material.dispose()
     for (const t of [...this.down, ...this.up]) t.dispose()
     this.dp.material.dispose()
     this.upp.material.dispose()

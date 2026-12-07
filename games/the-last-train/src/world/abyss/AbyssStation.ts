@@ -8,6 +8,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glassMat, glowMat, std, yieldFrame, trs } from '../shared/kit'
+import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX } from '../shared/textures'
 import { textTexture, MONO } from '../shared/text'
 import { Whale, jellyfish, motes } from '../shared/Whale'
@@ -24,6 +25,9 @@ const DOME = { x: 0, z: 34, r: 12 }
 const MONO_POS = [v3(-40, -9, 64), v3(6, -13, 96), v3(46, -10, 58)]
 const LIGHT_POS = v3(0, 13.2, 34)
 const RUIN_Y = -19
+
+const ABYSS_PBR = ['metal_plate_02', 'rusty_metal_02', 'granite_tile', 'metal_plate', 'coast_sand_01', 'cliff_side', 'medieval_blocks_02', 'concrete_wall_008', 'interior_tiles']
+const ABYSS_MODELS = ['korean_fire_extinguisher_01']
 
 export class AbyssStation extends World {
   readonly id = 'abyss' as const
@@ -93,14 +97,16 @@ export class AbyssStation extends World {
     const R = this.root
     const q = this.q
     const B = new Batcher()
+    // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
+    await Promise.all([preloadPbr(ABYSS_PBR), preloadModels(ABYSS_MODELS)])
     const steel = std({ color: 0x8a9aa4, rough: 0.35, metal: 0.9, map: TEX.brushed() })
-    const darkSteel = std({ color: 0x2a3640, rough: 0.5, metal: 0.8, map: TEX.grime() })
-    const rust = std({ color: 0x7a6a5a, map: TEX.rust(), rough: 0.8, metal: 0.5 })
-    const floorM = std({ color: 0x5a6a72, map: TEX.tiles(), rough: 0.45, metal: 0.3 })
-    const grate = std({ color: 0x3a4650, rough: 0.6, metal: 0.8 })
-    const sand = std({ color: 0x4a5a5a, map: TEX.sand(), normalMap: TEX.sandNormal(), rough: 1 })
-    const rock = std({ color: 0x2e3a40, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.95 })
-    const ruinM = std({ color: 0x5a6a6a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.9 })
+    const darkSteel = surface('metal_plate_02', { color: 0x6a7c8a, rough: 1, metal: 0.7, repeat: 0.6, fallback: { color: 0x2a3640, rough: 0.5, metal: 0.8, map: TEX.grime() } })
+    const rust = surface('rusty_metal_02', { color: 0x9a9088, rough: 1, metal: 0.5, repeat: 0.8, fallback: { color: 0x7a6a5a, map: TEX.rust(), rough: 0.8, metal: 0.5 } })
+    const floorM = surface('granite_tile', { color: 0xa8bcc4, rough: 0.85, metal: 0.1, repeat: 0.5, fallback: { color: 0x5a6a72, map: TEX.tiles(), rough: 0.45, metal: 0.3 } })
+    const grate = surface('metal_plate', { color: 0x8a9aa6, rough: 0.9, metal: 0.8, repeat: 1.5, fallback: { color: 0x3a4650, rough: 0.6, metal: 0.8 } })
+    const sand = surface('coast_sand_01', { color: 0x6a8a8c, rough: 1, repeat: 3, fallback: { color: 0x4a5a5a, map: TEX.sand(), normalMap: TEX.sandNormal(), rough: 1 } })
+    const rock = surface('cliff_side', { color: 0x4a5c64, rough: 1, repeat: [4, 2], fallback: { color: 0x2e3a40, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.95 } })
+    const ruinM = surface('medieval_blocks_02', { color: 0x8aa4a6, rough: 1, repeat: 0.5, fallback: { color: 0x5a6a6a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.9 } })
     // 玩家总在隧道 / 穹顶里面：只画内侧面，避免双面透明叠加的满屏开销
     const glass = glassMat(0x6ab8d0, 0.12, 0.02, BackSide)
 
@@ -305,8 +311,8 @@ export class AbyssStation extends World {
     await yieldFrame()
 
     // ---------- 配电室（右侧） ----------
-    const painted = std({ color: 0x55666e, map: TEX.grime(), rough: 0.65, metal: 0.15 })
-    const cabinetM = std({ color: 0x405652, map: TEX.grime(), rough: 0.5, metal: 0.3 })
+    const painted = surface('concrete_wall_008', { color: 0x7e929a, rough: 1, repeat: 0.5, fallback: { color: 0x55666e, map: TEX.grime(), rough: 0.65, metal: 0.15 } })
+    const cabinetM = surface('metal_plate_02', { color: 0x7aa09a, rough: 0.9, metal: 0.4, repeat: 0.7, fallback: { color: 0x405652, map: TEX.grime(), rough: 0.5, metal: 0.3 } })
     this.sideRoom(B, painted, 15, DOME.z, 6.5, 8)
     const panel = new Mesh(boxGeo(0.2, 1.6, 2.2), darkSteel)
     panel.position.set(18.05, Y + 1.4, DOME.z)
@@ -351,11 +357,13 @@ export class AbyssStation extends World {
     B.box(hazardM, 17.45, Y + 0.006, DOME.z, 0.3, 0.012, 2.6)
     const warn = new Mesh(new PlaneGeometry(0.7, 0.36), new MeshStandardMaterial({ map: textTexture({ w: 256, h: 128, bg: '#e8c440', lines: [{ text: '⚡ 高压危险', size: 0.3, color: '#1a1a1a', y: 0.4, weight: '700' }, { text: 'HIGH VOLTAGE', size: 0.16, color: '#1a1a1a', font: MONO, y: 0.78 }] }) }))
     warn.position.set(18.04, Y + 2.35, DOME.z + 2.45)
+    placeModel(R, 'korean_fire_extinguisher_01', { x: 17.75, y: Y, z: DOME.z + 3.05, rotY: -Math.PI / 2 })
+    this.col.cyl(17.75, DOME.z + 3.05, 0.2, Y, Y + 0.7, { tag: 'prop' })
     warn.rotation.y = -Math.PI / 2
     R.add(warn)
 
     // ---------- 被淹的更衣室（左侧） ----------
-    const tile = std({ color: 0x6f8f92, map: TEX.tiles(), rough: 0.3, metal: 0.1 })
+    const tile = surface('interior_tiles', { color: 0xa8cccc, rough: 0.6, metal: 0.05, repeat: 1.2, fallback: { color: 0x6f8f92, map: TEX.tiles(), rough: 0.3, metal: 0.1 } })
     this.sideRoom(B, tile, -15, DOME.z, 6.5, 8, 'wet')
     // 更衣长凳
     B.box(std({ color: 0x5a4030, map: TEX.wood(), rough: 0.6 }), -15, Y + 0.45, DOME.z - 2.6, 2.4, 0.07, 0.42)

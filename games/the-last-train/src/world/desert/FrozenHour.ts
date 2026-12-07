@@ -10,6 +10,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, trs, yieldFrame } from '../shared/kit'
+import { hasPbr, placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, fbm } from '../shared/textures'
 import { textTexture, DISPLAY, MONO, signBoard } from '../shared/text'
 import { makeSky } from '../shared/sky'
@@ -34,6 +35,9 @@ interface TimeTarget {
   radius: number
   allowed: () => string | null
 }
+
+const DESERT_PBR = ['cliff_side', 'medieval_blocks_02', 'red_sandstone_pavement', 'red_sand', 'hessian_230', 'weathered_planks']
+const DESERT_MODELS = ['wooden_crate_01', 'wine_barrel_01', 'wooden_lantern_01']
 
 export class FrozenHour extends World {
   readonly id = 'desert' as const
@@ -93,14 +97,29 @@ export class FrozenHour extends World {
     const R = this.root
     const q = this.q
     const B = new Batcher()
-    const sandstone = std({ color: 0xd8b48a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.85 })
-    const ashlar = std({ color: 0xdcb48a, map: TEX.ashlar(), normalMap: TEX.ashlarNormal(), rough: 0.82 })
-    const flag = std({ color: 0xdcbc94, map: TEX.flagstone(), normalMap: TEX.flagstoneNormal(), rough: 0.78 })
-    const sandM = std({ color: 0xe8c49a, map: TEX.sand(), normalMap: TEX.sandNormal(), rough: 0.95, normalScale: 0.8 })
+    // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
+    await Promise.all([preloadPbr(DESERT_PBR), preloadModels(DESERT_MODELS)])
+    const sandstone = surface('cliff_side', { color: 0xf4c8a0, rough: 1, repeat: 1, fallback: { color: 0xd8b48a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.85 } })
+    const ashlar = surface('medieval_blocks_02', { color: 0xffc896, rough: 1, repeat: 0.55, fallback: { color: 0xdcb48a, map: TEX.ashlar(), normalMap: TEX.ashlarNormal(), rough: 0.82 } })
+    const flag = surface('red_sandstone_pavement', { color: 0xffe4c8, rough: 0.95, repeat: 0.75, fallback: { color: 0xdcbc94, map: TEX.flagstone(), normalMap: TEX.flagstoneNormal(), rough: 0.78 } })
+    // 这张石板贴图本身偏暗偏灰（平均 sRGB 约 102,89,76），在线性空间里提亮、偏暖，接近沙漠里的砂岩
+    if (hasPbr('red_sandstone_pavement')) {
+      flag.color.setRGB(2.8, 2.2, 1.6)
+      // 低角度看过去时它会反射紫色的天空、显得发灰：去掉粗糙度贴图，整体做成磨砂
+      flag.roughnessMap = null
+      flag.roughness = 1
+      flag.envMapIntensity = 0.55
+    }
+    const sandM = surface('red_sand', { color: 0xffdcb4, rough: 1, repeat: 5, fallback: { color: 0xe8c49a, map: TEX.sand(), normalMap: TEX.sandNormal(), rough: 0.95, normalScale: 0.8 } })
+    if (hasPbr('red_sand')) {
+      // 真实沙粒的颜色与粗糙度 + 程序化的风纹法线（风纹按 8 米一格铺，沙粒按 1.6 米一格铺）
+      sandM.normalMap = TEX.sandNormal()
+      sandM.normalScale.set(0.8, 0.8)
+    }
     const gold = std({ color: 0xd8a84a, rough: 0.3, metal: 1, map: TEX.brushed() })
     const cloth = std({ color: 0xffffff, map: TEX.canvasStripe(), rough: 0.92, side: DoubleSide })
-    const cloth2 = std({ color: 0xe8dcc0, map: TEX.concrete(), rough: 0.95, side: DoubleSide })
-    const wood = std({ color: 0x7a5a3a, map: TEX.wood(), rough: 0.7 })
+    const cloth2 = surface('hessian_230', { color: 0xf8e8cc, rough: 1, repeat: [7, 2], side: DoubleSide, fallback: { color: 0xe8dcc0, map: TEX.concrete(), rough: 0.95, side: DoubleSide } })
+    const wood = surface('weathered_planks', { color: 0xc89870, rough: 1, repeat: 0.8, fallback: { color: 0x7a5a3a, map: TEX.wood(), rough: 0.7 } })
 
     // ---------- 天空 ----------
     this.sky = makeSky({ top: new Color(0.1, 0.08, 0.22), mid: new Color(1.3, 0.62, 0.32), bottom: new Color(0.6, 0.38, 0.3), sun: new Vector3(0.55, 0.1, -0.83), sunColor: new Color(2.6, 1.4, 0.6), sunSize: 0.045, stars: 0.6 })
@@ -226,6 +245,13 @@ export class FrozenHour extends World {
       B.box(wood, x, Y + s * 0.4, z, s * 0.9, s * 0.8, s * 0.9)
       this.col.slab(x, z, s * 0.9, s * 0.9, Y, Y + s * 0.8, { surface: 'wood', tag: 'crate' })
     }
+    // 道具（CC0）：箱子上的小木箱、帐篷旁的酒桶、日记旁的提灯
+    placeModel(R, 'wooden_crate_01', { x: 8, y: Y + 0.8, z: 12, rotY: 0.35 })
+    for (const [x, z, r] of [[9.9, 13.6, 0.4], [12.4, 21.0, 1.2], [-11.4, 8.2, 2.1]] as [number, number, number][]) {
+      placeModel(R, 'wine_barrel_01', { x, y: Y, z, rotY: r })
+      this.col.cyl(x, z, 0.38, Y, Y + 0.87, { surface: 'wood', tag: 'barrel' })
+    }
+    placeModel(R, 'wooden_lantern_01', { x: -4.05, y: Y + 0.6, z: 20.75, rotY: 0.6, glow: { match: 'glass', color: 0xffb060, intensity: 3 } })
     // 祭台与怀表
     B.box(ashlar, 0, Y + 0.5, 11, 1.4, 1, 1.0)
     B.box(gold, 0, Y + 1.02, 11, 1.5, 0.05, 1.1)

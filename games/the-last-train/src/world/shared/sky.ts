@@ -98,18 +98,37 @@ export function windowize(m: import('three').MeshStandardMaterial, glow: Color, 
         float winH(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
+          // 立面：每层一条腰线，每格一扇带窗框、窗台、十字窗棂的窗。亮灯的窗里上亮下暗，部分拉着半边窗帘；
+          // 不亮的窗是深色玻璃，粗糙度很低，会反射环境里的天空。全部按世界坐标算，不需要 UV。
           vec3 an = abs(vWinN);
           if (an.y < 0.5) {
             float u = an.x > an.z ? vWinP.z : vWinP.x;
-            vec2 cell = vec2(floor(u / ${bay.toFixed(2)}), floor(vWinP.y / ${floor.toFixed(2)}));
-            vec2 f = vec2(fract(u / ${bay.toFixed(2)}), fract(vWinP.y / ${floor.toFixed(2)}));
-            float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.3, f.y) * step(f.y, 0.82);
+            vec2 q = vec2(u / ${bay.toFixed(2)}, vWinP.y / ${floor.toFixed(2)});
+            vec2 cell = floor(q);
+            vec2 f = fract(q);
+            float aa = (fwidth(q.x) + fwidth(q.y)) * 0.75;
+            #define BOX(x0, x1, y0, y1) (smoothstep(x0 - aa, x0 + aa, f.x) * (1.0 - smoothstep(x1 - aa, x1 + aa, f.x)) * smoothstep(y0 - aa, y0 + aa, f.y) * (1.0 - smoothstep(y1 - aa, y1 + aa, f.y)))
+            float win = BOX(0.18, 0.82, 0.30, 0.84);
+            float frame = max(BOX(0.15, 0.85, 0.27, 0.87) - win, 0.0);
+            float sill = BOX(0.12, 0.88, 0.225, 0.27);
+            float band = 1.0 - smoothstep(0.045 - aa, 0.045 + aa, f.y);
+            float bars = max(1.0 - smoothstep(0.012, 0.012 + aa, abs(f.x - 0.5)), 1.0 - smoothstep(0.012, 0.012 + aa, abs(f.y - 0.70))) * win;
+            float glassK = win * (1.0 - bars);
             float lit = step(1.0 - ${density.toFixed(2)}, winH(cell + floor(vWinP.xz * 0.05)));
-            totalEmissiveRadiance += uGlow * win * lit * (0.6 + 0.8 * winH(cell * 1.7));
-            diffuseColor.rgb *= mix(1.0, 0.35, win);
+            float side = step(0.5, winH(cell * 3.1));
+            float curtain = step(0.62, winH(cell * 2.3)) * smoothstep(0.0, 0.06, mix(f.x - 0.5, 0.5 - f.x, side));
+            float inside = (0.5 + 0.7 * smoothstep(0.3, 0.84, f.y)) * (0.6 + 0.8 * winH(cell * 1.7)) * (1.0 - 0.7 * curtain);
+            totalEmissiveRadiance += uGlow * glassK * lit * inside;
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.5, frame);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.75, 0.69), max(sill, band * 0.7) * (1.0 - win));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.045, 0.055), glassK * (1.0 - 0.6 * lit));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.095, 0.09), bars);
+            roughnessFactor = mix(roughnessFactor, 0.06, glassK * (1.0 - lit));
+            metalnessFactor = mix(metalnessFactor, 0.0, glassK);
+            #undef BOX
           }
         }`)
   }
-  m.customProgramCacheKey = () => `win-${density}-${floor}-${bay}`
+  m.customProgramCacheKey = () => `win2-${density}-${floor}-${bay}`
   return m
 }

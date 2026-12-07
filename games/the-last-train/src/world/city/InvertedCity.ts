@@ -9,6 +9,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs, yieldFrame } from '../shared/kit'
+import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX } from '../shared/textures'
 import { textTexture, MONO, signBoard } from '../shared/text'
 import { makeCloudSea, makeSky, windowize } from '../shared/sky'
@@ -25,6 +26,9 @@ const SEG_B: SegmentDef = { cx: 0, cy: H + 0.2, cz: 83, halfW: 1.6, halfL: 6, th
 const PYLON = { x: 0, z: 63, r: 2.0 }
 const C1 = v3(2.9, Y, 27.2)
 const C2 = v3(2.9, H, 73.0)
+
+const CITY_PBR = ['concrete_wall_008', 'grey_tiles', 'blue_metal_plate', 'metal_plate_02', 'rock_face', 'weathered_planks']
+const CITY_MODELS = ['metal_trash_can', 'utility_box_01']
 
 export class InvertedCity extends World {
   readonly id = 'city' as const
@@ -79,15 +83,17 @@ export class InvertedCity extends World {
     const B = new Batcher()
     const UB = new Batcher()
     // ---------- 材质 ----------
-    const ivory = std({ color: 0xe8e0d0, map: TEX.concrete(), rough: 0.7 })
-    const stone = std({ color: 0xcfc6b4, map: TEX.tiles(), rough: 0.6 })
+    // 真实贴图（Poly Haven，CC0）；Node 测试里退回程序化材质
+    await Promise.all([preloadPbr(CITY_PBR), preloadModels(CITY_MODELS)])
+    const ivory = surface('concrete_wall_008', { color: 0xf4eee2, rough: 0.9, repeat: 0.45, fallback: { color: 0xe8e0d0, map: TEX.concrete(), rough: 0.7 } })
+    const stone = surface('grey_tiles', { color: 0xeee2cc, rough: 0.85, repeat: 0.9, fallback: { color: 0xcfc6b4, map: TEX.tiles(), rough: 0.6 } })
     const brass = std({ color: 0xc9a35a, rough: 0.28, metal: 1, map: TEX.brushed() })
-    const teal = std({ color: 0x2f6f6c, rough: 0.35, metal: 0.6 })
-    const dark = std({ color: 0x2a2a30, rough: 0.6, metal: 0.4 })
-    const rock = std({ color: 0x8a7464, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.95 })
-    const towerA = windowize(std({ color: 0xe6dccb, map: TEX.concrete(), rough: 0.6 }), new Color(1.1, 0.75, 0.4), 0.3)
-    const towerB = windowize(std({ color: 0x9fb7b4, rough: 0.35, metal: 0.4 }), new Color(0.5, 0.9, 1.0), 0.25)
-    const towerC = windowize(std({ color: 0xc8a888, map: TEX.concrete(), rough: 0.7 }), new Color(1.2, 0.7, 0.35), 0.4, 3.6, 2.6)
+    const teal = surface('blue_metal_plate', { color: 0x88d0c4, rough: 0.6, metal: 0.55, repeat: 0.5, fallback: { color: 0x2f6f6c, rough: 0.35, metal: 0.6 } })
+    const dark = surface('metal_plate_02', { color: 0x6a6a70, rough: 0.9, metal: 0.5, repeat: 0.5, fallback: { color: 0x2a2a30, rough: 0.6, metal: 0.4 } })
+    const rock = surface('rock_face', { color: 0xc0a090, rough: 1, repeat: [7, 3], fallback: { color: 0x8a7464, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.95 } })
+    const towerA = windowize(surface('concrete_wall_008', { color: 0xf0e4d0, rough: 0.85, repeat: 1.2, fallback: { color: 0xe6dccb, map: TEX.concrete(), rough: 0.6 } }), new Color(1.1, 0.75, 0.4), 0.3)
+    const towerB = windowize(surface('concrete_wall_008', { color: 0xa8c8c8, rough: 0.8, repeat: 1.2, fallback: { color: 0x9fb7b4, rough: 0.35, metal: 0.4 } }), new Color(0.5, 0.9, 1.0), 0.25, 3.0, 1.7)
+    const towerC = windowize(surface('concrete_wall_008', { color: 0xd8b090, rough: 0.9, repeat: 1.2, fallback: { color: 0xc8a888, map: TEX.concrete(), rough: 0.7 } }), new Color(1.2, 0.7, 0.35), 0.4, 3.6, 2.6)
     const glass = glassMat(0x9fd8d4, 0.22)
 
     // ---------- 天空与云海 ----------
@@ -243,13 +249,18 @@ export class InvertedCity extends World {
       leaves: new MeshStandardMaterial({ color: 0x7d8f58, roughness: 0.85, flatShading: true }),
       blossom: new MeshStandardMaterial({ color: 0xe6b4a4, roughness: 0.8, flatShading: true }),
       globe: glowMat(0xffd8a0, 3.2),
-      seat: std({ color: 0x6a4a30, map: TEX.wood(), rough: 0.6 }),
+      seat: surface('weathered_planks', { color: 0xc8a888, rough: 0.9, repeat: 0.8, fallback: { color: 0x6a4a30, map: TEX.wood(), rough: 0.6 } }),
     }
     const P = this.props
     ;([[-6.5, 9.5, P.leaves], [6.5, 9.5, P.blossom], [6.2, 12.8, P.leaves], [-5.6, 26.2, P.blossom]] as [number, number, MeshStandardMaterial][])
       .forEach(([x, z, m], i) => this.planterTree(B, x, z, Y, 1, m, i))
     for (const [x, z] of [[-4.5, 8.5], [4.5, 8.5], [4.5, 21.5], [-4.5, 20.5]] as [number, number][]) this.lampPost(B, x, z, Y, 1)
     for (const sx of [-1, 1] as const) this.parkBench(B, sx * 5.3, 15, Y, 1, sx)
+    // 道具（CC0）：电车站旁的垃圾桶与配电箱
+    placeModel(R, 'metal_trash_can', { x: -8.4, y: Y, z: 24.6, rotY: 0.8 })
+    this.col.cyl(-8.4, 24.6, 0.35, Y, Y + 0.9, { tag: 'prop' })
+    placeModel(R, 'utility_box_01', { x: -14.6, y: Y, z: 18.6, rotY: Math.PI / 2 })
+    this.col.slab(-14.6, 18.6, 0.6, 1.0, Y, Y + 1.4, { tag: 'prop' })
     // 广场周围的塔楼（装饰 + 碰撞）
     const towers: [number, number, number, number, number, MeshStandardMaterial][] = [
       [-24, 12, 7, 7, 26, towerA], [-23, 26, 6, 8, 38, towerC], [24, 11, 7, 6, 30, towerA], [24, 27, 8, 8, 44, towerB],
@@ -257,8 +268,10 @@ export class InvertedCity extends World {
     ]
     for (const [x, z, w, d, h, m] of towers) {
       B.box(m, x, Y + h / 2, z, w, h, d, 0, 4)
-      B.box(brass, x, Y + h + 0.6, z, w * 0.7, 1.2, d * 0.7)
+      B.box(ivory, x, Y + 0.6, z, w + 0.25, 1.2, d + 0.25)
+      B.box(brass, x, Y + h + 0.6, z, w * 0.42, 1.2, d * 0.42)
       B.cyl(brass, x, Y + h + 4, z, 0.25, 6, 8, 0.05)
+      this.rooftop(B, x, z, w, d, Y + h, 1, Math.round(x + z))
       if (Math.abs(x) < 26) this.col.slab(x, z, w, d, Y - 2, Y + h, { tag: 'tower' })
       this.island(B, rock, x, z, w + 4, d + 4, Y - 1.0, 26)
     }
@@ -313,6 +326,7 @@ export class InvertedCity extends World {
     ]
     for (const [x, z, w, d, h, m] of hang) {
       UB.box(m, x, H - h / 2, z, w, h, d, 0, 4)
+      this.rooftop(UB, x, z, w, d, H - h, -1, Math.round(x + z))
       this.col.slab(x, z, w, d, H - h, H, { tag: 'hangTower' })
     }
     // 倒写的字（只有倒过来才读得懂）
@@ -483,6 +497,21 @@ export class InvertedCity extends World {
   private props!: {
     ivory: MeshStandardMaterial; brass: MeshStandardMaterial; dark: MeshStandardMaterial; soil: MeshStandardMaterial; bark: MeshStandardMaterial
     leaves: MeshStandardMaterial; blossom: MeshStandardMaterial; globe: MeshStandardMaterial; seat: MeshStandardMaterial
+  }
+
+  /** 楼顶：檐口、女儿墙、带支腿的水箱、空调机组。g = 1 朝上（地面上的楼）；g = -1 朝下（倒挂的楼，“楼顶”在下面） */
+  private rooftop(B: Batcher, x: number, z: number, w: number, d: number, top: number, g: 1 | -1, seed: number) {
+    const P = this.props
+    const y = (k: number) => top + g * k
+    const side = seed % 2 ? 1 : -1
+    B.box(P.ivory, x, y(-0.15), z, w + 0.4, 0.3, d + 0.4)
+    for (const sz of [-1, 1]) B.box(P.ivory, x, y(0.45), z + sz * (d / 2 - 0.1), w, 0.9, 0.2)
+    for (const sx of [-1, 1]) B.box(P.ivory, x + sx * (w / 2 - 0.1), y(0.45), z, 0.2, 0.9, d - 0.4)
+    const tx = x + w * 0.27 * side, tz = z - d * 0.27
+    for (const [lx, lz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) B.cyl(P.dark, tx + lx, y(0.5), tz + lz, 0.05, 1.0, 6)
+    B.cyl(P.dark, tx, y(2.0), tz, 0.75, 2.0, 14)
+    B.add(new CylinderGeometry(g > 0 ? 0.08 : 0.8, g > 0 ? 0.8 : 0.08, 0.35, 14), P.dark, trs(tx, y(3.17), tz))
+    for (let k = 0; k < 2; k++) B.box(P.dark, x - w * 0.27 * side, y(0.35), z + d * 0.22 - k * 1.0, 1.1, 0.7, 0.8)
   }
 
   /** 花坛与树。y 是地面高度，g = 1 立在地上，g = -1 倒挂在上城楼板底面 */

@@ -11,6 +11,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, yieldFrame, trs } from '../shared/kit'
+import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, makeTex, fbm } from '../shared/textures'
 import { textTexture, DISPLAY, MONO, signBoard } from '../shared/text'
 import { makeSky, windowize } from '../shared/sky'
@@ -27,6 +28,9 @@ const Y = 1.0
 const RING = 320
 const CLOCK = v3(0, Y, 6.6)
 const GATE_X = 36
+
+const TERMINUS_PBR = ['concrete_floor_worn_001', 'concrete_pavement', 'metal_plate_02', 'red_brick', 'weathered_planks']
+const TERMINUS_MODELS = ['street_lamp_01', 'painted_wooden_bench', 'vintage_suitcase']
 
 export class Terminus extends World {
   readonly id = 'terminus' as const
@@ -89,12 +93,14 @@ export class Terminus extends World {
     const R = this.root
     const q = this.q
     const B = new Batcher()
-    const stone = std({ color: 0xd8d0c4, map: TEX.concrete(), roughMap: TEX.concreteRough(), rough: 0.8 })
-    const tiles = std({ color: 0xe0dad0, map: TEX.tiles(), rough: 0.35, env: 1.4 })
-    const iron = std({ color: 0x2a2e36, rough: 0.5, metal: 0.8 })
+    // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
+    await Promise.all([preloadPbr(TERMINUS_PBR), preloadModels(TERMINUS_MODELS)])
+    const stone = surface('concrete_floor_worn_001', { color: 0xf0e8dc, rough: 1, repeat: 0.5, fallback: { color: 0xd8d0c4, map: TEX.concrete(), roughMap: TEX.concreteRough(), rough: 0.8 } })
+    const tiles = surface('concrete_pavement', { color: 0xf4ece4, rough: 0.9, env: 1.2, repeat: 1, fallback: { color: 0xe0dad0, map: TEX.tiles(), rough: 0.35, env: 1.4 } })
+    const iron = surface('metal_plate_02', { color: 0x5a6070, rough: 0.9, metal: 0.7, repeat: 0.6, fallback: { color: 0x2a2e36, rough: 0.5, metal: 0.8 } })
     const brass = std({ color: 0xd2a860, rough: 0.28, metal: 1, map: TEX.brushed() })
-    const brick = std({ color: 0xc8a898, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 })
-    const wood = std({ color: 0x7a5236, map: TEX.wood(), rough: 0.55 })
+    const brick = surface('red_brick', { color: 0xe8c8b8, rough: 1, repeat: 1.2, fallback: { color: 0xc8a898, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } })
+    const wood = surface('weathered_planks', { color: 0xd0a080, rough: 0.9, repeat: 0.8, fallback: { color: 0x7a5236, map: TEX.wood(), rough: 0.55 } })
     const enamel = std({ color: 0x2a4a3a, rough: 0.35, metal: 0.2 })
 
     this.sky = makeSky({ top: new Color(0.03, 0.05, 0.15), mid: new Color(0.82, 0.46, 0.44), bottom: new Color(0.18, 0.16, 0.28), sun: new Vector3(0.25, -0.16, -1), sunColor: new Color(1.4, 0.8, 0.5), sunSize: 0.025, stars: 1 })
@@ -244,11 +250,12 @@ export class Terminus extends World {
     R.add(lineMap)
     B.box(iron, 9, Y + 2.1, face - 0.01, 2.52, 1.32, 0.03)
     // 长椅旁有人留下的行李
-    const leather = std({ color: 0x5a3424, rough: 0.6 })
-    B.box(leather, -14.3, Y + 0.3, 7.95, 0.8, 0.6, 0.28)
-    B.box(leather, -14.25, Y + 0.72, 7.95, 0.62, 0.24, 0.24)
-    B.box(brass, -14.3, Y + 0.64, 7.95, 0.2, 0.04, 0.05)
-    B.box(std({ color: 0x2a3a4a, rough: 0.7 }), -15.05, Y + 0.25, 7.6, 0.45, 0.5, 0.35)
+    placeModel(R, 'vintage_suitcase', { x: -14.6, y: Y, z: 7.95, rotY: Math.PI + 0.15 })
+    // 站房两端靠墙的木长椅（CC0 模型）
+    for (const x of [-30, 30]) {
+      placeModel(R, 'painted_wooden_bench', { x, y: Y, z: 8.55, rotY: Math.PI })
+      this.col.slab(x, 8.55, 1.16, 0.5, Y, Y + 0.5, { surface: 'wood', tag: 'bench' })
+    }
     this.col.slab(-14.6, 7.8, 1.5, 0.7, Y, Y + 0.85, { walkable: false, tag: 'luggage' })
 
     // ---------- 站台大钟（没有指针） ----------
@@ -331,12 +338,8 @@ export class Terminus extends World {
     for (let i = 0; i < 6; i++) {
       const lx = GATE_X + 6 + i * 4, lz = i % 2 ? 2.4 : 8.8
       const inward = i % 2 ? 1 : -1
-      B.cyl(iron, lx, Y + 1.7, lz, 0.06, 3.4, 8)
-      B.box(iron, lx, Y + 3.38, lz + inward * 0.25, 0.05, 0.05, 0.55)
-      B.cyl(enamel, lx, Y + 3.26, lz + inward * 0.5, 0.22, 0.14, 14, 0.06)
-      const lamp = new Mesh(new SphereGeometry(0.08, 8, 6), glowMat(0xffd8a0, 4 - i * 0.5))
-      lamp.position.set(lx, Y + 3.16, lz + inward * 0.5)
-      R.add(lamp)
+      // 真实的路灯模型（CC0），灯泡发光
+      placeModel(R, 'street_lamp_01', { x: lx, y: Y, z: lz, rotY: inward > 0 ? 0 : Math.PI, glow: { match: 'bulb', color: 0xffd8a0, intensity: 8 } })
       this.col.cyl(lx, lz, 0.1, Y, Y + 3.4)
     }
 

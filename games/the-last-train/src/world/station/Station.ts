@@ -8,6 +8,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs, yieldFrame } from '../shared/kit'
+import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, makeTex } from '../shared/textures'
 import { DigitScreen, textTexture, DISPLAY, MONO } from '../shared/text'
 import { Rain } from '../shared/Rain'
@@ -28,6 +29,12 @@ const PX = 64
 const CANOPY = { x0: -38, x1: 38, z0: 2.5, z1: 9.4, y: 5.4 }
 const WAIT = { x0: -21, x1: -8, z0: 9.4, z1: 16.5 }
 const OFFICE = { x0: 4, x1: 12.6, z0: 9.4, z1: 14 }
+
+/** 车站用到的真实贴图 */
+const STATION_PBR = ['concrete_floor_worn_001', 'interior_tiles', 'anti_slip_concrete', 'metal_plate_02', 'rusty_metal_02', 'red_brick', 'beige_wall_001', 'weathered_planks', 'corrugated_iron_02']
+
+/** 车站的道具模型（Poly Haven，CC0） */
+const STATION_MODELS = ['WetFloorSign_01', 'metal_trash_can', 'korean_fire_extinguisher_01', 'security_camera_01', 'vintage_suitcase']
 
 export class Station extends World {
   readonly id = 'station' as const
@@ -109,19 +116,20 @@ export class Station extends World {
     const R = this.root
     const q = this.q
     const B = new Batcher()
-    // ---------- 材质 ----------
-    const concrete = std({ color: 0x8a8682, map: TEX.concrete(), roughMap: TEX.concreteRough(), rough: 1, metal: 0 })
-    const darkConcrete = std({ color: 0x4a4844, map: TEX.concrete(), rough: 0.95 })
-    const tilesM = std({ color: 0xb8b2a6, map: TEX.tiles(), rough: 0.75 })
-    const yellow = std({ color: 0xc89a2a, rough: 0.5 })
-    const iron = std({ color: 0x23272c, rough: 0.55, metal: 0.8, map: TEX.grime() })
+    // ---------- 材质（真实贴图来自 Poly Haven，CC0；Node 测试里退回程序化材质） ----------
+    await Promise.all([preloadPbr(STATION_PBR), preloadModels(STATION_MODELS)])
+    const concrete = surface('concrete_floor_worn_001', { color: 0x9a9690, rough: 1, repeat: 0.5, fallback: { color: 0x8a8682, map: TEX.concrete(), roughMap: TEX.concreteRough(), rough: 1, metal: 0 } })
+    const darkConcrete = surface('concrete_floor_worn_001', { color: 0x5c5a56, rough: 1, repeat: 1, fallback: { color: 0x4a4844, map: TEX.concrete(), rough: 0.95 } })
+    const tilesM = surface('interior_tiles', { color: 0xd8d0c2, rough: 0.8, repeat: 0.8, fallback: { color: 0xb8b2a6, map: TEX.tiles(), rough: 0.75 } })
+    const yellow = surface('anti_slip_concrete', { color: 0xf0c040, rough: 0.8, repeat: 1.6, fallback: { color: 0xc89a2a, rough: 0.5 } })
+    const iron = surface('metal_plate_02', { color: 0x4a5058, rough: 0.9, metal: 0.75, repeat: 0.8, fallback: { color: 0x23272c, rough: 0.55, metal: 0.8, map: TEX.grime() } })
     const steel = std({ color: 0x6a6e72, rough: 0.35, metal: 1, map: TEX.brushed() })
-    const rust = std({ color: 0x8a7464, map: TEX.rust(), rough: 0.8, metal: 0.4 })
-    const brick = std({ color: 0xb89a88, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.88 })
-    const plaster = std({ color: 0xcfc4ae, map: TEX.concrete(), rough: 0.9 })
-    const woodM = std({ color: 0x7a5236, map: TEX.wood(), rough: 0.55 })
-    const roofM = std({ color: 0x2c3036, rough: 0.6, metal: 0.6, map: TEX.grime() })
-    const lockerM = std({ color: 0x4f6a72, rough: 0.45, metal: 0.7, map: TEX.brushed() })
+    const rust = surface('rusty_metal_02', { color: 0xa09080, rough: 1, metal: 0.4, repeat: 0.8, fallback: { color: 0x8a7464, map: TEX.rust(), rough: 0.8, metal: 0.4 } })
+    const brick = surface('red_brick', { color: 0xc4ac9c, rough: 1, repeat: 1.5, fallback: { color: 0xb89a88, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.88 } })
+    const plaster = surface('beige_wall_001', { color: 0xd8ccb4, rough: 1, repeat: 0.5, fallback: { color: 0xcfc4ae, map: TEX.concrete(), rough: 0.9 } })
+    const woodM = surface('weathered_planks', { color: 0xc8a080, rough: 0.9, repeat: 0.7, fallback: { color: 0x7a5236, map: TEX.wood(), rough: 0.55 } })
+    const roofM = surface('corrugated_iron_02', { color: 0x6a7078, rough: 0.9, metal: 0.6, repeat: 0.5, fallback: { color: 0x2c3036, rough: 0.6, metal: 0.6, map: TEX.grime() } })
+    const lockerM = surface('metal_plate_02', { color: 0x8ab0bc, rough: 0.8, metal: 0.5, repeat: 0.6, fallback: { color: 0x4f6a72, rough: 0.45, metal: 0.7, map: TEX.brushed() } })
     const ballast = std({ color: 0x55504a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 1 })
     const sleeperM = std({ color: 0x3a3028, map: TEX.wood(), rough: 0.9 })
     const glass = glassMat(0x8aa0b0, 0.2)
@@ -131,7 +139,7 @@ export class Station extends World {
     B.box(concrete, 0, PLAT_Y / 2, PLAT_Z0 + 0.15, PX * 2, PLAT_Y, 0.3, 0, 1)
     B.box(darkConcrete, 0, 0.45, (PLAT_Z0 + PLAT_Z1) / 2 + 0.2, PX * 2, 0.9, PLAT_Z1 - PLAT_Z0, 0, 2)
     // 站台面：单独的湿地面（积水 + 反射）
-    const floorMat = std({ color: 0x8e8a84, map: TEX.concrete(512), roughMap: TEX.concreteRough(), rough: 0.9 })
+    const floorMat = surface('concrete_floor_worn_001', { color: 0xa09c96, rough: 0.95, repeat: 1.5, fallback: { color: 0x8e8a84, map: TEX.concrete(512), roughMap: TEX.concreteRough(), rough: 0.9 } })
     if (q.reflections) this.refl = new PlanarReflection(PLAT_Y, q.reflectionScale)
     this.wet.push(makeWet(floorMat, TEX.puddles(), this.refl, { scale: 0.06, reflStrength: 1.1 }))
     const fg = new PlaneGeometry(PX * 2, PLAT_Z1 - PLAT_Z0 + 0.5, 1, 1)
@@ -617,6 +625,19 @@ export class Station extends World {
       this.fogCards.push(f)
       R.add(f)
     }
+
+    // ---------- 道具（真实模型，CC0）：湿滑警示牌、垃圾桶、灭火器、监控摄像头、候车室里的旧皮箱 ----------
+    placeModel(R, 'WetFloorSign_01', { x: -12.1, y: PLAT_Y, z: 8.3, rotY: 0.5 })
+    this.col.cyl(-12.1, 8.3, 0.3, PLAT_Y, PLAT_Y + 0.7, { tag: 'prop' })
+    for (const x of [13.6, -29.4]) {
+      placeModel(R, 'metal_trash_can', { x, y: PLAT_Y, z: 8.95, rotY: x * 0.3 })
+      this.col.cyl(x, 8.95, 0.3, PLAT_Y, PLAT_Y + 0.9, { tag: 'prop' })
+    }
+    placeModel(R, 'korean_fire_extinguisher_01', { x: 2.4, y: PLAT_Y, z: 9.15, rotY: Math.PI })
+    this.col.cyl(2.4, 9.15, 0.25, PLAT_Y, PLAT_Y + 0.8, { tag: 'prop' })
+    for (const x of [-30, 30]) placeModel(R, 'security_camera_01', { x, y: CANOPY.y - 0.25, z: 8.9, rotY: Math.PI + (x > 0 ? 0.5 : -0.5), cast: false })
+    placeModel(R, 'vintage_suitcase', { x: -9.6, y: PLAT_Y, z: 15.7, rotY: 0.4 })
+    this.col.slab(-9.6, 15.7, 0.8, 0.5, PLAT_Y, PLAT_Y + 0.6, { tag: 'prop' })
 
     // ---------- 灯光 ----------
     const hemi = new HemisphereLight(0x3a4c66, 0x14100c, 0.9)

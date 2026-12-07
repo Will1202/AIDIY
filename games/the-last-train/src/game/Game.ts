@@ -12,7 +12,8 @@ import { Director } from './Director'
 import type { GameApi, Note, Shot } from './api'
 import { WORLDS, type EndingId, type MomentId, type WorldId } from './types'
 import { World, type Interactable } from '../world/World'
-import { Train, CAR_HALF, FLOOR_Y, DOOR_X } from '../world/shared/Train'
+import { Train, CAR_HALF, FLOOR_Y, DOOR_X, TRAIN_PBR } from '../world/shared/Train'
+import { preloadPbr } from '../world/shared/pbr'
 import { Conductor } from '../world/shared/Conductor'
 import { Transit } from '../world/Transit'
 import { rimMaterial, yieldFrame } from '../world/shared/kit'
@@ -248,6 +249,8 @@ export class Game implements GameApi {
     this.pmrem = new PMREMGenerator(renderer)
     this.scene.name = 'scene'
     this.train = new Train(this.q)
+    setUI({ loadingText: '正在载入材质…' })
+    await preloadPbr(TRAIN_PBR)
     this.train.build()
     this.scene.add(this.train.group)
     this.transit = new Transit(Math.round(1400 * this.q.particles + 300))

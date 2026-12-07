@@ -7,8 +7,12 @@ import {
 import { CollisionWorld, type Collider } from '../../physics/collision'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs } from './kit'
 import { TEX, makeTex } from './textures'
+import { hasPbr, surface } from './pbr'
 import { textTexture, DISPLAY, MONO, LedScreen } from './text'
 import type { QualityPreset } from '../../engine/quality'
+
+/** 列车用到的真实贴图（开机时预加载） */
+export const TRAIN_PBR = ['blue_metal_plate', 'metal_plate_02', 'walnut_veneer', 'beige_wall_001', 'fine_grained_wood', 'poly_wool_herringbone']
 
 export const FLOOR_Y = 1.0
 export const CAR_HALF = 10
@@ -111,16 +115,20 @@ export class Train {
     const g = this.group
     g.name = 'train'
     const B = new Batcher()
-    const paint = new MeshStandardMaterial({ color: 0x1c2c4a, roughness: 0.28, metalness: 0.6, envMapIntensity: 1.6 })
+    // 真实贴图（Poly Haven CC0，见 pbr.ts / ASSETS.md）；Node 测试里退回原来的程序化材质
+    const paint = hasPbr('blue_metal_plate')
+      ? surface('blue_metal_plate', { color: 0x6a7c9e, rough: 0.55, metal: 0.55, env: 1.5, repeat: 0.45 })
+      : new MeshStandardMaterial({ color: 0x1c2c4a, roughness: 0.28, metalness: 0.6, envMapIntensity: 1.6 })
     const stripe = std({ color: 0xe9dcc0, rough: 0.4, metal: 0.2 })
     const brass = std({ color: 0xc29a56, rough: 0.3, metal: 1, map: TEX.brushed() })
     const dark = std({ color: 0x0b0d10, rough: 0.7, metal: 0.4 })
-    const under = std({ color: 0x15171a, rough: 0.85, metal: 0.5, map: TEX.grime() })
-    const roofM = std({ color: 0x1a1f28, rough: 0.6, metal: 0.4 })
-    const floorM = std({ color: 0x3a3330, rough: 0.8, map: TEX.wood(), metal: 0 })
-    const wall = std({ color: 0xd8ccb0, rough: 0.55 })
-    const woodM = std({ color: 0x6b4a32, rough: 0.45, map: TEX.wood() })
-    const seatM = std({ color: 0xffffff, rough: 0.9, map: TEX.fabric() })
+    const under = surface('metal_plate_02', { color: 0x5a5a5e, rough: 1, metal: 0.6, repeat: 0.5, fallback: { color: 0x15171a, rough: 0.85, metal: 0.5, map: TEX.grime() } })
+    const roofM = surface('metal_plate_02', { color: 0x4a5468, rough: 0.9, metal: 0.5, repeat: 0.4, fallback: { color: 0x1a1f28, rough: 0.6, metal: 0.4 } })
+    const floorM = surface('walnut_veneer', { color: 0x8a7a70, rough: 0.9, repeat: 1.2, fallback: { color: 0x3a3330, rough: 0.8, map: TEX.wood(), metal: 0 } })
+    // 车厢内壁与顶棚是刷过漆的板子：法线压得很浅，只留一点细微的起伏，不要像毛坯墙
+    const wall = surface('beige_wall_001', { color: 0xf6ecd8, rough: 0.7, repeat: 0.6, normalScale: 0.3, fallback: { color: 0xd8ccb0, rough: 0.55 } })
+    const woodM = surface('fine_grained_wood', { color: 0xd8b090, rough: 0.8, repeat: 0.9, fallback: { color: 0x6b4a32, rough: 0.45, map: TEX.wood() } })
+    const seatM = surface('poly_wool_herringbone', { color: 0xc04848, rough: 1, repeat: 2.2, fallback: { color: 0xffffff, rough: 0.9, map: TEX.fabric() } })
     const chrome = std({ color: 0xd8dde2, rough: 0.18, metal: 1 })
     const glass = glassMat(0xa8c0d0, 0.12)
     glass.envMapIntensity = 0.9
@@ -462,7 +470,7 @@ export class Train {
       m.rotation.y = ex > 0 ? -Math.PI / 2 : Math.PI / 2
       g.add(m)
     })
-    B.box(std({ color: 0x6a1c1c, rough: 0.95, map: TEX.fabric() }), 0, FLOOR_Y + 0.006, 0, CAR_HALF * 2 - 0.6, 0.012, 0.62, 0, 0.5, false)
+    B.box(surface('poly_wool_herringbone', { color: 0x8a2222, rough: 1, repeat: 1.5, fallback: { color: 0x6a1c1c, rough: 0.95, map: TEX.fabric() } }), 0, FLOOR_Y + 0.006, 0, CAR_HALF * 2 - 0.6, 0.012, 0.62, 0, 0.5, false)
     B.box(brass, 0, FLOOR_Y + 0.008, 0.32, CAR_HALF * 2 - 0.6, 0.012, 0.03, 0, 1, false)
     B.box(brass, 0, FLOOR_Y + 0.008, -0.32, CAR_HALF * 2 - 0.6, 0.012, 0.03, 0, 1, false)
     this.led = new LedScreen(512, 128)

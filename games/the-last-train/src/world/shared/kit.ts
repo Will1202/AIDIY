@@ -184,8 +184,10 @@ export function disposeTree(root: Object3D) {
     if (Array.isArray(mat)) mat.forEach((x) => mats.add(x))
     else if (mat) mats.add(mat)
   })
-  for (const g of geos) g.dispose()
+  // 带 userData.shared 的几何 / 材质 / 贴图是跨世界复用的（道具模型、CC0 贴图），离开世界时不释放
+  for (const g of geos) if (!g.userData.shared) g.dispose()
   for (const m of mats) {
+    if (m.userData.shared) continue
     for (const v of Object.values(m)) {
       if (v instanceof Texture && !v.userData.shared) v.dispose()
     }

@@ -5,8 +5,9 @@
 //          站上去恢复时间上到塔顶 → 时间悖论：一根指针向前、一根向后，让两根同时停在 12 点 → 取得碎片与指针
 //          → 下塔、出塔、恢复钟塔时间让它再次倒下成桥 → 回到列车。
 import {
-  Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight, Quaternion, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3, ConeGeometry, IcosahedronGeometry, ExtrudeGeometry, Path, Shape,
+  BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight, Quaternion, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3, ConeGeometry, IcosahedronGeometry, ExtrudeGeometry, Float32BufferAttribute, Path, Shape,
 } from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, trs, yieldFrame } from '../shared/kit'
 import { hasPbr, placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
@@ -37,6 +38,35 @@ interface TimeTarget {
 
 const DESERT_PBR = ['cliff_side', 'medieval_blocks_02', 'red_sandstone_pavement', 'red_sand', 'hessian_230', 'weathered_planks']
 const DESERT_MODELS = ['wooden_crate_01', 'wine_barrel_01', 'wooden_lantern_01', 'quiver_tree_02', 'namaqualand_boulder_04']
+
+/** 石块：细分的二十面体按确定的起伏推开，顶点合并后算平滑法线（之前是 20 个面的多面体，一眼就是低模）；
+ *  贴图坐标用连续的平面投影，没有接缝 */
+function rockGeometry(seed: number, r = 0.5) {
+  let g: BufferGeometry = new IcosahedronGeometry(r, 2)
+  g.deleteAttribute('normal')
+  g.deleteAttribute('uv')
+  g = mergeVertices(g)
+  const p = g.getAttribute('position')
+  const uv = new Float32Array(p.count * 2)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r
+    const n = 1 + 0.22 * Math.sin(x * 3.1 + seed) * Math.sin(y * 2.7 + 1.7 * seed) * Math.sin(z * 2.9 + 0.3 * seed) + 0.06 * Math.sin(x * 9 + y * 8 + z * 7 + seed)
+    const q = new Vector3(x * n, y * n * (y < -0.25 ? 0.86 + 0.14 * (1 + y) : 1), z * n)
+    // 几刀平的断面：碎裂的石头有平的破口，不是一颗光滑的土豆
+    for (let c = 0; c < 4; c++) {
+      const a = seed * 1.7 + c * 2.39, b = seed * 0.9 + c * 1.31
+      const nrm = new Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b))
+      const over = q.dot(nrm) - (0.72 + 0.12 * Math.sin(seed + c * 3.1))
+      if (over > 0) q.addScaledVector(nrm, -over)
+    }
+    p.setXYZ(i, q.x * r, q.y * r, q.z * r)
+    uv[i * 2] = (x + z * 0.6) * 0.9
+    uv[i * 2 + 1] = (y + z * 0.3) * 0.9
+  }
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  g.computeVertexNormals()
+  return g
+}
 
 /** 齿轮：外圈一圈梯形齿，中间轴孔，轮辐之间挖出圆形减重孔，挤出并倒角 */
 function gearGeometry(teeth: number, r: number, tooth: number, thick: number, holes: number) {
@@ -423,7 +453,8 @@ export class FrozenHour extends World {
     R.add(this.fragmentsG)
     // 碎片 / 建筑部件：怀表启动后从地面浮起、悬在空中
     const dCount = Math.round(220 * q.particles + 60)
-    this.debrisMat = std({ color: 0xc8a07a, map: TEX.stone(), rough: 0.85 })
+    // 碎石用岩壁的实拍贴图（之前的程序化石板贴图在圆石块上像龟壳）
+    this.debrisMat = surface('cliff_side', { color: 0xe0b896, rough: 1, repeat: 1.6, fallback: { color: 0xc8a07a, map: TEX.stone(), rough: 0.85 } })
     const du = this.debrisU
     this.debrisMat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, du)
@@ -437,7 +468,7 @@ export class FrozenHour extends World {
           transformed.y += r * aD.y + sin(uTime * 0.2 + aD.x) * 0.05 * r;`)
     }
     this.debrisMat.customProgramCacheKey = () => 'debris'
-    const dg = new IcosahedronGeometry(0.5, 0)
+    const dg = rockGeometry(1.3)
     this.debris = new InstancedMesh(dg, this.debrisMat, dCount)
     const ad = new Float32Array(dCount * 4)
     const m4 = new Matrix4()
@@ -541,7 +572,7 @@ export class FrozenHour extends World {
     if (broken) {
       for (let i = 0; i < 5; i++) {
         const a = i * 1.26 + x
-        B.add(new IcosahedronGeometry(0.32, 0), m, trs(x + Math.cos(a) * 0.38, Y + 0.6 + h + 0.05, z + Math.sin(a) * 0.38, a, a * 0.5, 0, 1, 0.5 + (i % 3) * 0.3, 1))
+        B.add(rockGeometry(i + x, 0.32), m, trs(x + Math.cos(a) * 0.38, Y + 0.6 + h + 0.05, z + Math.sin(a) * 0.38, a, a * 0.5, 0, 1, 0.5 + (i % 3) * 0.3, 1))
       }
     } else {
       B.cyl(m, x, Y + 0.6 + h + 0.15, z, 0.7, 0.3, 32, 0.92)

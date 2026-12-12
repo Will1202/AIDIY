@@ -16,11 +16,11 @@ THE LAST TRAIN 的贴图、道具模型和环境光分两类：
 | [anti_slip_concrete](https://polyhaven.com/a/anti_slip_concrete) | 午夜车站：站台边的黄色防滑带 |
 | [beige_wall_001](https://polyhaven.com/a/beige_wall_001) | 车厢内壁与顶棚、车站候车室和售票处的灰泥墙、博物馆墙面 |
 | [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | 列车车身、倒悬都市的电车与方位仪 |
-| [cliff_side](https://polyhaven.com/a/cliff_side) | 深海站的礁石、时间沙漠的裂谷岩壁 |
+| [cliff_side](https://polyhaven.com/a/cliff_side) | 深海站的礁石、时间沙漠的裂谷岩壁与地上的碎石 |
 | [coast_sand_01](https://polyhaven.com/a/coast_sand_01) | 深海站的海底沙 |
 | [concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001) | 午夜车站站台与地面、终点站站台与石柱 |
-| [concrete_pavement](https://polyhaven.com/a/concrete_pavement) | 终点站站台铺地 |
-| [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | 倒悬都市的楼体与广场构件、深海站配电室墙面 |
+| [concrete_pavement](https://polyhaven.com/a/concrete_pavement) | 终点站站台铺地、闸机外街道的人行道 |
+| [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | 倒悬都市的楼体、塔楼石材勒脚与广场构件、深海站配电室墙面 |
 | [corrugated_iron_02](https://polyhaven.com/a/corrugated_iron_02) | 午夜车站雨棚 |
 | [dark_paneled_wood](https://polyhaven.com/a/dark_paneled_wood) | 记忆博物馆馆长之门 |
 | [fine_grained_wood](https://polyhaven.com/a/fine_grained_wood) | 车厢木饰（窗下护板、扶手） |
@@ -32,9 +32,9 @@ THE LAST TRAIN 的贴图、道具模型和环境光分两类：
 | [marble_01](https://polyhaven.com/a/marble_01) | 记忆博物馆的大理石地面与底座 |
 | [medieval_blocks_02](https://polyhaven.com/a/medieval_blocks_02) | 深海遗迹的石墙与石柱、时间沙漠的钟塔与石柱 |
 | [metal_plate](https://polyhaven.com/a/metal_plate) | 深海站走廊踏板 |
-| [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | 列车底架与车顶、车站铁件与储物柜、倒悬都市铁件、深海站钢结构与配电柜、终点站铁件 |
-| [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | 车厢座椅与过道地毯 |
-| [red_brick](https://polyhaven.com/a/red_brick) | 午夜车站与终点站的站房砖墙 |
+| [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | 列车底架与车顶、车站铁件与储物柜、倒悬都市铁件、深海站钢结构与配电柜、终点站铁件与街边小楼的锌皮屋顶 |
+| [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | 车厢座椅与过道地毯、列车长的呢子大衣和裤子 |
+| [red_brick](https://polyhaven.com/a/red_brick) | 午夜车站与终点站的站房砖墙、终点站街边小楼的砖立面与烟囱 |
 | [red_sand](https://polyhaven.com/a/red_sand) | 时间沙漠的沙丘（颜色与粗糙度） |
 | [red_sandstone_pavement](https://polyhaven.com/a/red_sandstone_pavement) | 时间沙漠站台与广场石板 |
 | [rock_face](https://polyhaven.com/a/rock_face) | 倒悬都市的浮空岛岩体 |

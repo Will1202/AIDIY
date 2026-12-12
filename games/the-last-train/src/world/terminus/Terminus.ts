@@ -324,20 +324,17 @@ export class Terminus extends World {
     this.col.slab(GATE_X + 14, 9.3, 28, 0.3, Y, Y + 3, { walkable: false })
     this.col.slab(GATE_X + 28.2, 5.6, 0.4, 7, Y, Y + 3, { walkable: false })
     // 闸机外：晨光里的街。远处一片渐亮的天，街两侧是剪影般的楼
-    const dawnTex = makeTex('dawnSky', 128, (_u, v) => {
-      const k = 1 - v
-      return [1.0 * (0.55 + k * 0.45), 0.62 + k * 0.3, 0.55 + k * 0.1]
+    // 街尽头的晨光：贴着地平线最亮，往上、往两边慢慢淡进天空（之前是一块硬边的平板，抬头就看得到边）
+    const dawnTex = makeTex('dawnGlow', 128, (u, v) => {
+      const e = Math.min(1, Math.min(u, 1 - u) / 0.32)
+      const a = Math.pow(Math.max(0, 1 - v), 1.6) * e * e * (3 - 2 * e)
+      return [1.0, 0.78 + 0.14 * (1 - v), 0.62 + 0.1 * (1 - v), a]
     })
-    const dawn = new Mesh(new PlaneGeometry(60, 40), new MeshBasicMaterial({ map: dawnTex, color: new Color(2.2, 1.9, 1.7), fog: false }))
-    dawn.position.set(GATE_X + 60, 12, 5.6)
+    const dawn = new Mesh(new PlaneGeometry(110, 56), new MeshBasicMaterial({ map: dawnTex, color: new Color(2.0, 1.75, 1.6), fog: false, transparent: true, depthWrite: false }))
+    dawn.position.set(GATE_X + 64, 14, 5.6)
     dawn.rotation.y = -Math.PI / 2
     R.add(dawn)
-    const sil = std({ color: 0x2a2630, rough: 0.9 })
-    for (let i = 0; i < 12; i++) {
-      const side = i % 2 ? 1 : -1
-      const h = 6 + Math.random() * 14
-      B.box(sil, GATE_X + 8 + Math.floor(i / 2) * 7, Y + h / 2, 5.6 + side * (6 + Math.random() * 3), 6, h, 4)
-    }
+    this.streetHouses(B, stone, tiles, iron)
     // 街灯：灯柱 + 弯臂 + 灯罩（之前只有悬空的发光球）
     for (let i = 0; i < 6; i++) {
       const lx = GATE_X + 6 + i * 4, lz = i % 2 ? 2.4 : 8.8
@@ -356,14 +353,15 @@ export class Terminus extends World {
     // ---------- 撑红伞的人（只在打破循环的结局里出现） ----------
     this.umbrellaFigure = new Group()
     // 等你的人：同一套人物模型，深红色大衣，不戴帽子，撑着那把红伞
-    const waiting = new Conductor({ coat: 0x4a2a2a, hat: false, hair: 0x2a2220, lantern: false })
+    const waiting = new Conductor({ coat: 0x4a2a2a, hat: false, hair: 0x2a2220, lantern: false, uniform: false, beard: false, gloves: 0x2a1c16, pose: 'umbrella' })
     waiting.group.rotation.y = 0
     this.umbrellaFigure.add(waiting.group)
+    // 伞握在右手里：伞柄在拳心，伞面罩在头顶上
     const umb = itemModel('umbrella', '#b33a32')
-    umb.rotation.z = 0.12
-    umb.position.set(0.18, 1.55, 0.05)
+    umb.rotation.z = 0.05
+    umb.position.set(0, 0.275, 0)
     umb.scale.setScalar(1.1)
-    this.umbrellaFigure.add(umb)
+    waiting.handR.add(umb)
     this.umbrellaFigure.position.set(-8, Y, 5)
     this.umbrellaFigure.rotation.y = Math.PI / 2
     this.umbrellaFigure.visible = false
@@ -399,6 +397,91 @@ export class Terminus extends World {
   }
 
   private newTicket!: Mesh
+
+  /** 闸机外那条街两侧的连排小楼：底层是店面（木框玻璃、招牌、条纹雨篷）或住户的门，上面是带窗的立面、
+   *  腰线、檐口、锌皮坡屋顶和烟囱。左边一排很浅（后面就是环形铁轨，列车开出站时从楼后经过），右边一排有完整进深。
+   *  街一直铺到远处的晨光里。全部是确定的（不用随机数），每次进来街景都一样。 */
+  private streetHouses(B: Batcher, stone: MeshStandardMaterial, tiles: MeshStandardMaterial, iron: MeshStandardMaterial) {
+    const warm = new Color(1.5, 1.05, 0.62)
+    // 窗格：开间 1.9 米、层高 3.2 米，楼层线从路面上 0.6 米起算——房子的宽度和起点都落在开间上，窗户不会被房子的边切掉
+    const FL = 3.2, BAY = 1.9, Y0 = Y + 0.6
+    const plaster = (c: number) => windowize(std({ color: c, rough: 0.88, map: TEX.concrete() }), warm, 0.3, FL, BAY, Y0)
+    const facades = [
+      windowize(surface('red_brick', { color: 0xd8b8a8, rough: 1, repeat: 1.1, fallback: { color: 0xb89080, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } }), warm, 0.3, FL, BAY, Y0),
+      plaster(0xdccdb6), plaster(0xaab9bc), plaster(0xcfa07e),
+    ]
+    const trim = std({ color: 0xeae2d4, rough: 0.8, map: TEX.concrete() })
+    const roof = surface('metal_plate_02', { color: 0x7c848e, rough: 0.55, metal: 0.65, repeat: 0.7, fallback: { color: 0x4a5058, rough: 0.5, metal: 0.6 } })
+    const chimney = surface('red_brick', { color: 0xb89488, rough: 1, repeat: 1.4, fallback: { color: 0x9a7466, map: TEX.brick(), rough: 0.9 } })
+    const frame = std({ color: 0x1d2b28, rough: 0.55 })
+    const gold = std({ color: 0xc8a060, rough: 0.3, metal: 1 })
+    // 店里：上亮下暗，一层层货架的影子、立柱和柜台（橱窗不再是一块纯色的亮板）
+    const shopTex = makeTex('shopWin', 64, (u, v) => {
+      const shelf = v > 0.34 && Math.abs((((v - 0.34) * 4.5) % 1) - 0.12) < 0.06 ? 0.5 : 1
+      const post = Math.abs(((u * 2) % 1) - 0.5) < 0.035 ? 0.55 : 1
+      const k = (0.4 + 0.6 * v) * shelf * post * (v < 0.3 ? 0.3 : 1)
+      return [k, k * 0.86, k * 0.68]
+    })
+    const shopLit = glowMat(0xffd0a0, 1.15, shopTex)
+    const shopDark = std({ color: 0x0b0d10, rough: 0.08, metal: 0.2 })
+    const awning = (key: string, a: [number, number, number]) =>
+      std({ map: makeTex(key, 32, (u) => (Math.floor(u * 8) % 2 ? [0.92, 0.88, 0.8] : a)), rough: 0.9, side: DoubleSide })
+    const awnings = [awning('awnRed', [0.62, 0.16, 0.14]), awning('awnGreen', [0.16, 0.36, 0.26])]
+    // 路面一直铺到晨光里；两侧人行道（比路面高一道路缘）
+    B.box(stone, GATE_X + 44, Y - 0.5, 5.6, 32, 1, 7)
+    for (const [z0, z1] of [[0.9, 2.1], [9.1, 10.3]]) B.box(tiles, 69, Y - 0.44, (z0 + z1) / 2, 54, 1.12, z1 - z0)
+
+    const row = (side: 1 | -1, bay0: number, bays: number[], floors: number[]) => {
+      const x0 = bay0 * BAY, widths = bays.map((b) => b * BAY)
+      const front = side > 0 ? 9.9 : 1.3
+      const out = -side
+      const d = side > 0 ? 6 : 2.4
+      let x = x0
+      widths.forEach((w, i) => {
+        const xc = x + w / 2, zc = front + side * (d / 2), n = floors[i]
+        const h = 0.6 + n * FL + 0.35
+        const shop = (i + (side > 0 ? 0 : 1)) % 3 !== 2
+        B.box(facades[(i * 3 + (side > 0 ? 1 : 0)) % facades.length], xc, Y + h / 2, zc, w, h, d)
+        // 底层：店面或住户的门
+        if (shop) {
+          B.box(frame, xc, Y + 1.7, front + out * 0.06, w - 0.5, 3.0, 0.12)
+          B.box((i + n) % 2 ? shopLit : shopDark, xc, Y + 1.45, front + out * 0.125, w - 1.4, 2.1, 0.02, 0, 2.1)
+          for (const k of [-1, 1]) B.box(frame, xc + k * (w - 1.4) / 6, Y + 1.45, front + out * 0.14, 0.06, 2.1, 0.02)
+          B.box(frame, xc, Y + 3.32, front + out * 0.12, w - 0.3, 0.52, 0.24)
+          B.box(gold, xc, Y + 3.1, front + out * 0.245, w - 0.3, 0.03, 0.01)
+          if (i % 2 === 0) B.boxR(awnings[(i + (side > 0 ? 0 : 1)) % 2], xc, Y + 2.88, front + out * 0.72, w - 0.9, 0.04, 1.45, out * 0.38, 0, 0)
+        } else {
+          B.box(frame, xc - w * 0.22, Y + 1.22, front + out * 0.04, 1.1, 2.45, 0.08)
+          B.box(trim, xc - w * 0.22, Y + 2.55, front + out * 0.08, 1.5, 0.22, 0.16)
+          B.box(trim, xc - w * 0.22, Y + 0.08, front + out * 0.3, 1.5, 0.16, 0.6)
+        }
+        // 腰线、二楼的小阳台（铁栏杆）、檐口
+        B.box(trim, xc, Y0 + FL, front + out * 0.09, w, 0.2, 0.18)
+        if (i % 3 === 1 && n >= 3) {
+          // 二楼正中一个小阳台：石板 + 铁栏杆，石板顶面刚好在窗台下
+          const bw = BAY * 2 - 0.4, by = Y0 + FL + 0.27 * FL - 0.04
+          B.box(trim, xc, by - 0.06, front + out * 0.42, bw, 0.12, 0.84)
+          for (let k = 0; k <= 10; k++) B.box(iron, xc - bw / 2 + (k / 10) * bw, by + 0.46, front + out * 0.8, 0.025, 0.92, 0.025)
+          B.box(iron, xc, by + 0.92, front + out * 0.8, bw, 0.04, 0.05)
+        }
+        B.box(trim, xc, Y + h - 0.16, zc, w + 0.02, 0.32, d + 0.56)
+        B.box(trim, xc, Y + h - 0.42, front + out * 0.12, w, 0.14, 0.24)
+        // 锌皮坡屋顶：转 45° 的方柱，上半截露在外面就是带山墙的坡顶，再把高度压到合适的坡度
+        const half = d / 2 + 0.3, s = half * Math.SQRT2, k = side > 0 ? 0.72 : 0.9
+        B.add(boxGeo(w - 0.02, s, s, 1.6), roof, new Matrix4().makeRotationX(Math.PI / 4).premultiply(new Matrix4().makeScale(1, k, 1)).setPosition(xc, Y + h - 0.02, zc))
+        // 烟囱（带帽和两只陶烟囱管）
+        const cx = xc + (i % 2 ? 1 : -1) * w * 0.3, top = Y + h + half * k * 0.55 + 1.0
+        B.box(chimney, cx, top - 0.9, zc + side * 0.25, 0.6, 1.8, 0.85)
+        B.box(trim, cx, top + 0.05, zc + side * 0.25, 0.74, 0.1, 0.99)
+        for (const dz of [-0.18, 0.18]) B.cyl(chimney, cx, top + 0.25, zc + side * 0.25 + dz, 0.08, 0.32, 8)
+        // 两户之间的落水管
+        B.cyl(iron, x + 0.14, Y + h / 2, front + out * 0.1, 0.045, h, 8)
+        x += w
+      })
+    }
+    row(1, 22, [3, 4, 3, 3, 4, 3], [4, 5, 3, 4, 5, 4])
+    row(-1, 24, [3, 4, 3, 4, 3], [3, 4, 5, 3, 4])
+  }
 
   private buildOrbit() {
     const O = this.orbit

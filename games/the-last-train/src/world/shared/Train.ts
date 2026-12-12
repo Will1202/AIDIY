@@ -4,6 +4,7 @@ import {
   AdditiveBlending, InstancedMesh, Matrix4, ShaderMaterial, Vector2, BufferGeometry, Float32BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
   CircleGeometry, PointLight, Shape, SphereGeometry, SpotLight, TorusGeometry, type Material,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CollisionWorld, type Collider } from '../../physics/collision'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs } from './kit'
 import { TEX, makeTex } from './textures'
@@ -219,12 +220,44 @@ export class Train {
 
     // ---------- 座椅：面对面的双人座，过道在中间 ----------
     const rows = [-8.3, -7.0, -3.4, -2.1, -0.8, 0.8, 2.1, 3.4, 7.0, 8.3]
+    // 每张双人座：两块圆角坐垫、两块微微后仰的拉扣靠背、靠背上搭一块白色头巾、过道一侧的木扶手
+    // 头巾：钩花蕾丝——下缘一排波浪花边，中间一格格小孔（透明裁切），不是一块死白的布
+    const laceTex = makeTex('lace', 64, (u, v) => {
+      const edge = v < 0.14 + 0.07 * Math.abs(Math.sin(u * Math.PI * 6)) ? 0 : 1
+      const cu = (u * 8) % 1 - 0.5, cv = (v * 8) % 1 - 0.5
+      const hole = v > 0.3 && v < 0.9 && cu * cu + cv * cv < 0.04 ? 0 : 1
+      const k = 0.92 - 0.12 * (Math.abs(cu) > 0.42 || Math.abs(cv) > 0.42 ? 1 : 0)
+      return [k, k * 0.97, k * 0.92, edge * hole]
+    })
+    const cloth = std({ color: 0xe2dccd, rough: 0.92, map: laceTex, side: DoubleSide })
+    cloth.alphaTest = 0.5
+    const tuft = std({ color: 0x4a1212, rough: 0.6 })
+    // 圆角细分压到够用为止（20 张座椅 × 4 块垫子，细分高了每帧多出几十万个三角形）
+    const cushion = new RoundedBoxGeometry(0.5, 0.13, 0.43, 2, 0.05)
+    const backCushion = new RoundedBoxGeometry(0.12, 0.68, 0.43, 2, 0.05)
+    const lace = new RoundedBoxGeometry(0.02, 0.19, 0.28, 1, 0.008)
+    const armRest = new RoundedBoxGeometry(0.46, 0.06, 0.075, 1, 0.025)
+    const btn = new SphereGeometry(0.013, 6, 4)
     rows.forEach((x, i) => {
       const facing = i % 2 === 0 ? 1 : -1
       for (const side of [-1, 1]) {
         const zc = side * 0.92
-        B.box(seatM, x, FLOOR_Y + 0.42, zc, 0.5, 0.12, 0.9)
-        B.box(seatM, x - facing * 0.24, FLOOR_Y + 0.82, zc, 0.1, 0.72, 0.9)
+        const tilt = facing * 0.1, bx = x - facing * 0.25, by = FLOOR_Y + 0.84
+        // 靠背上一点在世界里的位置：局部 (前后, 上下) 绕 z 轴后仰
+        const onBack = (fx: number, ly: number): [number, number] => [bx + fx * Math.cos(tilt) - ly * Math.sin(tilt), by + fx * Math.sin(tilt) + ly * Math.cos(tilt)]
+        for (const k of [-1, 1]) {
+          const z = zc + k * 0.222
+          B.add(cushion, seatM, trs(x, FLOOR_Y + 0.42, z))
+          B.add(backCushion, seatM, trs(bx, by, z, 0, 0, tilt))
+          for (const ly of [-0.17, 0.09]) for (const dz of [-0.1, 0.1]) {
+            const [px, py] = onBack(facing * 0.056, ly)
+            B.add(btn, tuft, trs(px, py, z + dz), false)
+          }
+          const [lx, ly] = onBack(facing * 0.064, 0.27)
+          B.add(lace, cloth, trs(lx, ly, z, 0, 0, tilt), false)
+        }
+        B.add(armRest, woodM, trs(x, FLOOR_Y + 0.62, side * 0.465))
+        B.box(woodM, x, FLOOR_Y + 0.38, side * 0.465, 0.4, 0.42, 0.035)
         B.box(woodM, x - facing * 0.3, FLOOR_Y + 1.2, zc, 0.06, 0.08, 0.94)
         B.box(dark, x, FLOOR_Y + 0.18, zc, 0.36, 0.36, 0.7)
         // 窗边小桌

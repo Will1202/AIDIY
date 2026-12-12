@@ -14,7 +14,7 @@ import { WORLDS, type EndingId, type MomentId, type WorldId } from './types'
 import { World, type Interactable } from '../world/World'
 import { Train, CAR_HALF, FLOOR_Y, DOOR_X, TRAIN_PBR } from '../world/shared/Train'
 import { getHdri, preloadPbr } from '../world/shared/pbr'
-import { Conductor } from '../world/shared/Conductor'
+import { Conductor, CONDUCTOR_PBR } from '../world/shared/Conductor'
 import { Transit } from '../world/Transit'
 import { rimMaterial, yieldFrame } from '../world/shared/kit'
 import {
@@ -70,7 +70,7 @@ export class Game implements GameApi {
   readonly input = new Input()
   readonly player = new Player()
   train!: Train
-  readonly conductor = new Conductor()
+  readonly conductor = new Conductor({ persistent: true })
   readonly director = new Director()
   transit!: Transit
   world: World | null = null
@@ -251,7 +251,8 @@ export class Game implements GameApi {
     this.scene.name = 'scene'
     this.train = new Train(this.q)
     setUI({ loadingText: '正在载入材质…' })
-    await preloadPbr(TRAIN_PBR)
+    await preloadPbr([...TRAIN_PBR, ...CONDUCTOR_PBR])
+    this.conductor.applyFabric()
     this.train.build()
     this.scene.add(this.train.group)
     this.transit = new Transit(Math.round(1400 * this.q.particles + 300))

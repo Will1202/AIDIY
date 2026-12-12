@@ -86,7 +86,8 @@ export function makeCloudSea(y: number, color: Color, shade: Color, size = 4000)
 }
 
 /** 楼宇窗户：在标准材质上按世界坐标画出窗格，随机亮灯 */
-export function windowize(m: import('three').MeshStandardMaterial, glow: Color, density = 0.45, floor = 3.2, bay = 2.2) {
+/** yOff：楼层线的起点（世界坐标）。默认楼层线落在世界 y 的整数倍上；街边小楼用它让底层店面和腰线对齐窗户 */
+export function windowize(m: import('three').MeshStandardMaterial, glow: Color, density = 0.45, floor = 3.2, bay = 2.2, yOff = 0) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uGlow = { value: glow }
     sh.vertexShader = sh.vertexShader
@@ -103,7 +104,7 @@ export function windowize(m: import('three').MeshStandardMaterial, glow: Color, 
           vec3 an = abs(vWinN);
           if (an.y < 0.5) {
             float u = an.x > an.z ? vWinP.z : vWinP.x;
-            vec2 q = vec2(u / ${bay.toFixed(2)}, vWinP.y / ${floor.toFixed(2)});
+            vec2 q = vec2(u / ${bay.toFixed(2)}, (vWinP.y - ${yOff.toFixed(2)}) / ${floor.toFixed(2)});
             vec2 cell = floor(q);
             vec2 f = fract(q);
             float aa = (fwidth(q.x) + fwidth(q.y)) * 0.75;
@@ -129,6 +130,6 @@ export function windowize(m: import('three').MeshStandardMaterial, glow: Color, 
           }
         }`)
   }
-  m.customProgramCacheKey = () => `win2-${density}-${floor}-${bay}`
+  m.customProgramCacheKey = () => `win2-${density}-${floor}-${bay}-${yOff}`
   return m
 }

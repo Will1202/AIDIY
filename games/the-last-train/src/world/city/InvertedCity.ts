@@ -252,6 +252,10 @@ export class InvertedCity extends World {
       blossom: new MeshStandardMaterial({ color: 0xe6b4a4, roughness: 0.8, flatShading: true }),
       globe: glowMat(0xffd8a0, 3.2),
       seat: surface('weathered_planks', { color: 0xc8a888, rough: 0.9, repeat: 0.8, fallback: { color: 0x6a4a30, map: TEX.wood(), rough: 0.6 } }),
+      // 塔楼石材勒脚（比墙面深一档的石头）、勒脚的分缝、门厅玻璃
+      plinth: surface('concrete_wall_008', { color: 0xb4aa9a, rough: 0.95, repeat: 0.6, fallback: { color: 0xa8a090, map: TEX.concrete(), rough: 0.8 } }),
+      joint: std({ color: 0x4a443e, rough: 0.95 }),
+      door: glowMat(0xffc890, 0.9),
     }
     const P = this.props
     ;([[-6.5, 9.5, P.leaves], [6.5, 9.5, P.blossom], [6.2, 12.8, P.leaves], [-5.6, 26.2, P.blossom]] as [number, number, MeshStandardMaterial][])
@@ -280,6 +284,8 @@ export class InvertedCity extends World {
       B.box(brass, x, Y + h + 0.6, z, w * 0.42, 1.2, d * 0.42)
       B.cyl(brass, x, Y + h + 4, z, 0.25, 6, 8, 0.05)
       this.rooftop(B, x, z, w, d, Y + h, 1, Math.round(x + z))
+      const escape = (x === 24 && z === 27) || (x === -23 && z === 26)
+      this.towerTrim(B, x, z, w, d, h, m === towerA ? 3.2 : m === towerB ? 3.0 : 3.6, !escape)
       // 面向广场的两座楼外墙挂着铁质消防梯（CC0，三层一节，叠两节）
       if ((x === 24 && z === 27) || (x === -23 && z === 26)) {
         const face = x > 0 ? x - w / 2 : x + w / 2
@@ -342,6 +348,9 @@ export class InvertedCity extends World {
     for (const [x, z, w, d, h, m] of hang) {
       UB.box(m, x, H - h / 2, z, w, h, d, 0, 4)
       this.rooftop(UB, x, z, w, d, H - h, -1, Math.round(x + z))
+      // 倒挂楼的“楼顶”在下面：两道叠出的檐口
+      UB.box(ivory, x, H - h + 0.62, z, w + 0.36, 0.26, d + 0.36)
+      UB.box(ivory, x, H - h + 0.3, z, w + 0.72, 0.34, d + 0.72)
       this.col.slab(x, z, w, d, H - h, H, { tag: 'hangTower' })
     }
     // 倒写的字（只有倒过来才读得懂）
@@ -494,6 +503,31 @@ export class InvertedCity extends World {
   private props!: {
     ivory: MeshStandardMaterial; brass: MeshStandardMaterial; dark: MeshStandardMaterial; soil: MeshStandardMaterial; bark: MeshStandardMaterial
     leaves: MeshStandardMaterial; blossom: MeshStandardMaterial; globe: MeshStandardMaterial; seat: MeshStandardMaterial
+    plinth: MeshStandardMaterial; joint: MeshStandardMaterial; door: MeshStandardMaterial
+  }
+
+  /** 塔楼的建筑细节：两层高的石材勒脚（水平分缝）与勒脚檐口、每四层一道腰线（对齐窗户的楼层线）、四角壁柱、
+   *  两道叠出的顶部檐口；朝广场的一面开门：铜门框、亮着的玻璃门、雨棚和两盏壁灯（有消防梯的那面不开门） */
+  private towerTrim(B: Batcher, x: number, z: number, w: number, d: number, h: number, floor: number, door: boolean) {
+    const P = this.props
+    const bh = 2 * floor + 0.3
+    B.box(P.plinth, x, Y + bh / 2, z, w + 0.32, bh, d + 0.32)
+    for (let k = 1; k * 0.72 < bh - 0.4; k++) B.box(P.joint, x, Y + k * 0.72, z, w + 0.35, 0.045, d + 0.35)
+    B.box(P.ivory, x, Y + bh + 0.13, z, w + 0.56, 0.26, d + 0.56)
+    for (let f = Math.ceil((Y + bh + 0.5) / floor) + 3; f * floor < Y + h - floor * 1.5; f += 4) B.box(P.ivory, x, f * floor, z, w + 0.22, 0.2, d + 0.22)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.box(P.ivory, x + sx * (w / 2 - 0.24), Y + bh + (h - bh) / 2, z + sz * (d / 2 - 0.24), 0.62, h - bh, 0.62)
+    B.box(P.ivory, x, Y + h - 0.62, z, w + 0.36, 0.26, d + 0.36)
+    B.box(P.ivory, x, Y + h - 0.3, z, w + 0.72, 0.34, d + 0.72)
+    if (!door) return
+    const s = x > 0 ? -1 : 1, fx = x + s * (w / 2 + 0.16)
+    B.box(P.brass, fx + s * 0.02, Y + 1.55, z, 0.1, 3.1, 2.3)
+    B.box(P.door, fx + s * 0.07, Y + 1.45, z, 0.04, 2.8, 1.9)
+    B.box(P.joint, fx + s * 0.09, Y + 1.45, z, 0.02, 2.8, 0.05)
+    B.box(P.brass, fx + s * 0.8, Y + 3.3, z, 1.6, 0.1, 3.1)
+    for (const dz of [-1.55, 1.55]) {
+      B.add(new SphereGeometry(0.13, 12, 8), P.globe, trs(fx + s * 0.22, Y + 2.55, z + dz))
+      B.box(P.brass, fx + s * 0.1, Y + 2.55, z + dz, 0.2, 0.04, 0.04)
+    }
   }
 
   /** 楼顶：檐口、女儿墙、带支腿的水箱、空调机组。g = 1 朝上（地面上的楼）；g = -1 朝下（倒挂的楼，“楼顶”在下面） */

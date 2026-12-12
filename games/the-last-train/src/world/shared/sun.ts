@@ -5,7 +5,8 @@
 import { DirectionalLight, Vector3 } from 'three'
 
 export class SunShadow {
-  private readonly dir: Vector3
+  /** 指向太阳的方向（世界局部坐标） */
+  readonly dir: Vector3
   private readonly ax = new Vector3()
   private readonly ay = new Vector3()
   private readonly p = new Vector3()

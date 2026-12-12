@@ -57,6 +57,8 @@ export interface WorldEnv {
   hdri?: string
   /** 环境光（scene.environmentIntensity）强度 */
   envIntensity?: number
+  /** 大气透视（室外世界）：远处朝太阳一侧融进 warm，背对太阳融进 cool；amount 是最多融进去多少，density 每米的消光 */
+  air?: { amount: number; density: number; warm: Color; cool: Color }
 }
 
 export abstract class World {
@@ -70,6 +72,11 @@ export abstract class World {
 
   followSun(camPos: Vector3) {
     if (this.sunShadow) this.sunShadow.update(this.sunCenter.copy(camPos).applyMatrix4(this.rootInverse))
+  }
+
+  /** 场景坐标里指向太阳的方向（没有太阳的世界返回 null） */
+  sunDirection(out: Vector3): Vector3 | null {
+    return this.sunShadow ? out.copy(this.sunShadow.dir).transformDirection(this.root.matrix) : null
   }
   readonly col = new CollisionWorld()
   readonly items: Interactable[] = []

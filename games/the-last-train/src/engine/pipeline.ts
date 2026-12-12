@@ -184,6 +184,10 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uExposure, uBloom, uVignette, uGrain, uChroma, uFade, uSaturation, uContrast;
 uniform float uFreeze, uUnderwater, uLetterbox, uEyes, uGlitch, uTone;
+uniform sampler2D tDepth;
+uniform mat4 uInvProj, uCamWorld;
+uniform vec3 uSunDir, uAirWarm, uAirCool;
+uniform float uAir, uAirDensity;
 uniform vec3 uFlash, uTint, uLift;
 varying vec2 vUv;
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -233,6 +237,20 @@ void main() {
     col = mix(col, acc / 6.0, 0.45 * uFreeze);
   }
   if (uAo > 0.0) col *= mix(1.0, texture2D(tAo, uv).r, uAo);
+  // 大气透视：按深度把远处的东西融进空气里——朝太阳的方向是暖色的亮霾，背对太阳是冷蓝。
+  // 以前只有一种颜色的雾，远处的楼不管朝哪边都一样灰，层次感很弱
+  if (uAir > 0.0) {
+    float dz = texture2D(tDepth, uv).r;
+    if (dz < 0.99999) {
+      vec4 vp = uInvProj * vec4(uv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0);
+      vec3 v = vp.xyz / vp.w;
+      float dist = length(v);
+      vec3 dirW = normalize(mat3(uCamWorld) * (v / max(dist, 1e-4)));
+      float mu = dot(dirW, uSunDir);
+      vec3 air = mix(uAirCool, uAirWarm, smoothstep(-0.35, 1.0, mu)) + uAirWarm * pow(max(mu, 0.0), 12.0) * 0.7;
+      col = mix(col, air, (1.0 - exp(-dist * uAirDensity)) * uAir);
+    }
+  }
   if (uAoView > 0.5) { gl_FragColor = vec4(vec3(texture2D(tAo, uv).r), 1.0); return; }
   if (uHasBloom > 0.5) col += texture2D(tBloom, uv).rgb * uBloom;
   col *= uExposure;
@@ -306,6 +324,8 @@ export class Pipeline {
   aoView = false
   /** 色调映射：1 = AgX（默认），0 = 旧的 ACES 拟合（对比用） */
   tone = 1
+  /** 大气透视（室外世界每帧由 Game 写入；amount = 0 关闭）。sunDir 是场景坐标里指向太阳的方向 */
+  readonly air = { amount: 0, density: 0.004, sunDir: new Vector3(0, 1, 0), warm: new Color(), cool: new Color() }
 
   constructor(readonly renderer: WebGLRenderer, private q: QualityPreset) {
     renderer.autoClear = false
@@ -338,6 +358,8 @@ export class Pipeline {
       uExposure: { value: 1 }, uBloom: { value: 0.5 }, uVignette: { value: 0.5 }, uGrain: { value: 0.04 }, uChroma: { value: 0.001 },
       uFade: { value: 0 }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uFlash: { value: new Color() }, uTint: { value: new Color(1, 1, 1) },
       uLift: { value: new Color() }, uFreeze: { value: 0 }, uUnderwater: { value: 0 }, uLetterbox: { value: 0 }, uEyes: { value: 1 }, uGlitch: { value: 0 }, uTone: { value: 1 },
+      tDepth: { value: null }, uInvProj: { value: new Matrix4() }, uCamWorld: { value: new Matrix4() }, uSunDir: { value: new Vector3(0, 1, 0) },
+      uAirWarm: { value: new Color() }, uAirCool: { value: new Color() }, uAir: { value: 0 }, uAirDensity: { value: 0.004 },
     })
   }
 
@@ -480,6 +502,17 @@ export class Pipeline {
     u.uEyes.value = fx.eyes
     u.uGlitch.value = fx.glitch
     u.uTone.value = this.tone
+    const air = persp && this.hdr.depthTexture ? this.air.amount : 0
+    u.uAir.value = air
+    if (air > 0) {
+      u.tDepth.value = this.hdr.depthTexture
+      ;(u.uInvProj.value as Matrix4).copy(camera.projectionMatrixInverse)
+      ;(u.uCamWorld.value as Matrix4).copy(camera.matrixWorld)
+      ;(u.uSunDir.value as Vector3).copy(this.air.sunDir)
+      ;(u.uAirWarm.value as Color).copy(this.air.warm)
+      ;(u.uAirCool.value as Color).copy(this.air.cool)
+      u.uAirDensity.value = this.air.density
+    }
     ;(u.uFlash.value as Color).copy(fx.flash)
     ;(u.uTint.value as Color).copy(fx.tint)
     ;(u.uLift.value as Color).copy(fx.lift)

@@ -127,8 +127,9 @@ export class Train {
     const roofM = surface('metal_plate_02', { color: 0x4a5468, rough: 0.9, metal: 0.5, repeat: 0.4, fallback: { color: 0x1a1f28, rough: 0.6, metal: 0.4 } })
     const floorM = surface('walnut_veneer', { color: 0x8a7a70, rough: 0.9, repeat: 1.2, fallback: { color: 0x3a3330, rough: 0.8, map: TEX.wood(), metal: 0 } })
     // 车厢内壁与顶棚是刷过漆的板子：法线压得很浅，只留一点细微的起伏，不要像毛坯墙
-    const wall = surface('beige_wall_001', { color: 0xeee4d2, sat: 0.55, rough: 0.7, repeat: 0.6, normalScale: 0.3, fallback: { color: 0xd8ccb0, rough: 0.55 } })
-    const woodM = surface('fine_grained_wood', { color: 0xd8b090, rough: 0.8, repeat: 0.9, fallback: { color: 0x6b4a32, rough: 0.45, map: TEX.wood() } })
+    const wall = surface('beige_wall_001', { color: 0xe2d6c2, sat: 0.55, rough: 0.7, repeat: 0.6, normalScale: 0.3, fallback: { color: 0xd8ccb0, rough: 0.55 } })
+    // 窗下护板、桌面、扶手：上过清漆的深色柚木（以前是很浅的原木色，整节车厢发白、像样板间）
+    const woodM = surface('fine_grained_wood', { color: 0xa87452, rough: 0.5, repeat: 0.9, fallback: { color: 0x6b4a32, rough: 0.45, map: TEX.wood() } })
     const seatM = surface('poly_wool_herringbone', { color: 0xc04848, rough: 1, repeat: 2.2, fallback: { color: 0xffffff, rough: 0.9, map: TEX.fabric() } })
     const chrome = std({ color: 0xd8dde2, rough: 0.18, metal: 1 })
     const glass = glassMat(0xa8c0d0, 0.12)
@@ -209,8 +210,15 @@ export class Train {
     B.box(wall, 0, ROOF_Y - 0.12, 0, CAR_HALF * 2, 0.05, INNER_Z * 2)
     const roof = new CylinderGeometry(1.75, 1.75, L + 0.2, 28, 1, true, Math.PI * 0.14, Math.PI * 0.72)
     B.add(roof, roofM, trs(0, ROOF_Y - 1.32, 0, 0, 0, Math.PI / 2))
-    // 天花灯带
-    for (const z of [-0.55, 0.55]) B.box(this.lampMat, 0, ROOF_Y - 0.16, z, CAR_HALF * 2 - 1, 0.03, 0.12, 0, 1, false)
+    // 天花：一排黄铜底座的磨砂玻璃吊灯（以前是两条贯通的白色灯带，像现代的展厅），灯之间是一道道横梁
+    const rib = std({ color: 0xcdbfa6, rough: 0.6 })
+    for (let x = -CAR_HALF + 0.625; x < CAR_HALF; x += 1.25) B.box(rib, x, ROOF_Y - 0.16, 0, 0.07, 0.03, INNER_Z * 2 - 0.08, 0, 1, false)
+    const dome = new SphereGeometry(0.15, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)
+    for (let i = 0; i < 8; i++) {
+      const x = -8.4 + i * 2.4
+      B.cyl(brass, x, ROOF_Y - 0.16, 0, 0.13, 0.03, 20)
+      B.add(dome, this.lampMat, trs(x, ROOF_Y - 0.17, 0, 0, 0, 0, 1, 0.75, 1), false, false)
+    }
     // 行李架
     for (const side of [-1, 1]) {
       B.box(chrome, 0, ROOF_Y - 0.55, side * 1.2, CAR_HALF * 2 - 0.6, 0.025, 0.025)

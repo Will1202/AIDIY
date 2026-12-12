@@ -167,6 +167,7 @@ export class FrozenHour extends World {
     this.env.score = 'desert'
     this.env.hdri = 'kiara_9_dusk'
     this.env.envIntensity = 0.6
+    this.env.air = { amount: 0.55, density: 0.004, warm: new Color(1.4, 1.0, 0.66), cool: new Color(0.72, 0.68, 0.7) }
     this.env.interior = 0.45
     this.env.fx = { exposure: 1.0, bloom: 0.45, bloomThreshold: 1.25, vignette: 0.3, grain: 0.025, saturation: 1.06, contrast: 1.1, tint: new Color(1.01, 1.0, 0.97), lift: new Color(0.01, 0.008, 0.012) }
     this.spawn = { x: 0, y: Y, z: 5, yaw: 0 }

@@ -103,6 +103,8 @@ export interface WindowOpts {
   yOff?: number
   /** 不亮灯的房间被天光照到的亮度（白天的世界里大一些） */
   day?: number
+  /** 地面高度（世界 y）：给墙根加一圈溅上去的泥水和潮气；不给就不加 */
+  ground?: number
   /**
    * 场景坐标 → 楼所在坐标系的矩阵，通常是 World.rootInverse。列车进出站时动的是世界根节点，
    * 窗格要按楼自己的坐标算，否则楼往后退、窗格却停在原地（以前进站时窗户会在楼面上“滑”）。
@@ -119,7 +121,7 @@ const IDENTITY = new Matrix4()
  * 天花板吊灯、靠墙的柜子、墙上的画、书架和窗帘。换个角度看会看到屋里不同的墙，不再是贴在墙上的亮块。
  */
 export function windowize(m: MeshStandardMaterial, glow: Color, o: WindowOpts = {}) {
-  const density = o.density ?? 0.45, floor = o.floor ?? 3.2, bay = o.bay ?? 2.2, yOff = o.yOff ?? 0, day = o.day ?? 0.06
+  const density = o.density ?? 0.45, floor = o.floor ?? 3.2, bay = o.bay ?? 2.2, yOff = o.yOff ?? 0, day = o.day ?? 0.06, ground = o.ground ?? -1e4
   const f = (v: number) => v.toFixed(3)
   // 实拍材质（surface()）自带打破重复的着色器钩子：先跑它，再加窗户
   const prev = m.onBeforeCompile.bind(m)
@@ -139,7 +141,7 @@ export function windowize(m: MeshStandardMaterial, glow: Color, o: WindowOpts = 
         float winH(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
-          const float BAY = ${f(bay)}, FLOOR = ${f(floor)}, YOFF = ${f(yOff)}, DENSITY = ${f(density)}, DAY = ${f(day)};
+          const float BAY = ${f(bay)}, FLOOR = ${f(floor)}, YOFF = ${f(yOff)}, DENSITY = ${f(density)}, DAY = ${f(day)}, GROUND = ${f(ground)};
           const float REVEAL = 0.17, FRAME_W = 0.05, BAR_W = 0.018, ROOM_D = 4.2;
           vec3 an = abs(vWinN);
           if (an.y < 0.5) {
@@ -166,6 +168,15 @@ export function windowize(m: MeshStandardMaterial, glow: Color, o: WindowOpts = 
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(0.74, 0.71, 0.65), 0.55), trim);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.77, 0.71), max(sill, band * 0.7) * (1.0 - open));
             diffuseColor.rgb *= 1.0 - 0.45 * drip * (1.0 - open);
+            // 风化：雨水顺着窗台流下来，在墙上留下几道往下渐渐变淡的深色竖痕；墙根一圈溅上去的泥水和潮气
+            float run = clamp((0.235 - f.y) / 0.19, 0.0, 1.0);
+            float lane = winH(vec2(floor(f.x * 26.0), cid.x * 1.3 + cid.y * 7.7));
+            float streak = smoothstep(0.55, 0.9, lane) * step(0.12, f.x) * step(f.x, 0.88) * pow(1.0 - run, 0.8) * step(0.0, 0.235 - f.y) * (0.55 + 0.45 * winH(cid * 9.1));
+            diffuseColor.rgb *= 1.0 - 0.45 * streak * (1.0 - open);
+            float hg = vWinP.y - GROUND;
+            float grime = (1.0 - smoothstep(0.0, 1.5, hg)) * step(-0.3, hg) * (0.75 + 0.25 * sin(dot(vWinP.xz, vec2(1.7, 2.3))));
+            diffuseColor.rgb *= 1.0 - 0.32 * grime;
+            roughnessFactor = mix(roughnessFactor, 1.0, grime * 0.4);
             if (open > 0.0) {
               // 视线（楼的坐标）换到立面坐标系：x 沿墙、y 向上、z 往墙里
               vec3 V = normalize(vWinP - (uSpace * vec4(cameraPosition, 1.0)).xyz);
@@ -252,7 +263,7 @@ export function windowize(m: MeshStandardMaterial, glow: Color, o: WindowOpts = 
           }
         }`)
   }
-  m.customProgramCacheKey = () => `${prevKey()}-win3-${density}-${floor}-${bay}-${yOff}-${day}`
+  m.customProgramCacheKey = () => `${prevKey()}-win4-${density}-${floor}-${bay}-${yOff}-${day}-${ground}`
   return m
 }
 

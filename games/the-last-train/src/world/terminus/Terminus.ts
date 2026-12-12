@@ -64,6 +64,7 @@ export class Terminus extends World {
     this.env.score = 'terminus'
     this.env.hdri = 'kiara_1_dawn'
     this.env.envIntensity = 0.45
+    this.env.air = { amount: 0.5, density: 0.006, warm: new Color(1.0, 0.6, 0.42), cool: new Color(0.42, 0.45, 0.54) }
     this.env.interior = 0.5
     this.env.fx = { exposure: 0.95, bloom: 0.5, bloomThreshold: 1.25, vignette: 0.3, grain: 0.022, saturation: 1.05, contrast: 1.08, tint: new Color(1.0, 0.99, 0.97), lift: new Color(0.01, 0.01, 0.016) }
     this.spawn = { x: 0, y: Y, z: 4, yaw: 0 }
@@ -411,9 +412,9 @@ export class Terminus extends World {
     const warm = new Color(1.5, 1.05, 0.62)
     // 窗格：开间 1.9 米、层高 3.2 米，楼层线从路面上 0.6 米起算——房子的宽度和起点都落在开间上，窗户不会被房子的边切掉
     const FL = 3.2, BAY = 1.9, Y0 = Y + 0.6
-    const plaster = (c: number) => windowize(std({ color: c, rough: 0.88, map: TEX.concrete() }), warm, { density: 0.3, floor: FL, bay: BAY, yOff: Y0, day: 0.08, space: this.rootInverse })
+    const plaster = (c: number) => windowize(std({ color: c, rough: 0.88, map: TEX.concrete() }), warm, { density: 0.3, floor: FL, bay: BAY, yOff: Y0, day: 0.08, ground: Y, space: this.rootInverse })
     const facades = [
-      windowize(surface('red_brick', { color: 0xd8b8a8, rough: 1, repeat: 1.1, fallback: { color: 0xb89080, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } }), warm, { density: 0.3, floor: FL, bay: BAY, yOff: Y0, day: 0.08, space: this.rootInverse }),
+      windowize(surface('red_brick', { color: 0xd8b8a8, rough: 1, repeat: 1.1, fallback: { color: 0xb89080, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } }), warm, { density: 0.3, floor: FL, bay: BAY, yOff: Y0, day: 0.08, ground: Y, space: this.rootInverse }),
       plaster(0xdccdb6), plaster(0xaab9bc), plaster(0xcfa07e),
     ]
     const trim = std({ color: 0xeae2d4, rough: 0.8, map: TEX.concrete() })

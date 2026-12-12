@@ -1234,6 +1234,13 @@ export class Game implements GameApi {
       this.audio.setListener(this.camera.position, f, up)
     }
     if (this.world && this.mode !== 'loading') this.world.preRender(this.renderer, this.camera)
+    const air = this.pipeline.air, wa = this.world?.env.air
+    if (wa && this.mode !== 'loading' && this.world!.sunDirection(air.sunDir)) {
+      air.amount = wa.amount
+      air.density = wa.density
+      air.warm.copy(wa.warm)
+      air.cool.copy(wa.cool)
+    } else air.amount = 0
     this.pipeline.render(this.scene, this.camera, this.fx, this.time)
     if (this.capture) {
       const url = this.renderer.domElement.toDataURL('image/png')

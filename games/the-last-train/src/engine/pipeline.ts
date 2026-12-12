@@ -2,6 +2,7 @@ import {
   BufferGeometry, Color, DepthTexture, Float32BufferAttribute, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoToneMapping, OrthographicCamera, PCFShadowMap,
   ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderTarget, type Camera, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer,
 } from 'three'
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js'
 import type { QualityPreset } from './quality'
 
 /** 屏幕空间的“调色台”：每帧由游戏总控 / 导演 / 世界写入，最终在合成 Shader 里一次完成 */
@@ -36,7 +37,7 @@ export interface FxState {
 }
 
 export const defaultFx = (): FxState => ({
-  exposure: 1, bloom: 0.55, bloomThreshold: 1.1, vignette: 0.45, grain: 0.03, chroma: 0.0006, fade: 0, flash: new Color(0, 0, 0),
+  exposure: 1, bloom: 0.5, bloomThreshold: 1.15, vignette: 0.32, grain: 0.025, chroma: 0.0004, fade: 0, flash: new Color(0, 0, 0),
   saturation: 1, contrast: 1.03, tint: new Color(1, 1, 1), lift: new Color(0, 0, 0), freeze: 0, underwater: 0, letterbox: 0, eyes: 1, glitch: 0, ao: 0.85,
 })
 
@@ -171,7 +172,7 @@ void main() {
 }
 `
 
-// 最终合成：色散 → Bloom → 曝光 → ACES → 调色 → 时间冻结 / 水下 → 暗角 → 黑边 / 睁眼 → 颗粒
+// 最终合成：色散 → Bloom → 曝光 → 色调映射（AgX，可切回 ACES 对比）→ 调色 → 时间冻结 / 水下 → 暗角 → 黑边 / 睁眼 → 颗粒
 const COMPOSITE = /* glsl */ `
 uniform sampler2D tHdr;
 uniform sampler2D tBloom;
@@ -182,7 +183,7 @@ uniform float uHasBloom;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uExposure, uBloom, uVignette, uGrain, uChroma, uFade, uSaturation, uContrast;
-uniform float uFreeze, uUnderwater, uLetterbox, uEyes, uGlitch;
+uniform float uFreeze, uUnderwater, uLetterbox, uEyes, uGlitch, uTone;
 uniform vec3 uFlash, uTint, uLift;
 varying vec2 vUv;
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -191,6 +192,20 @@ vec3 aces(vec3 c) {
   const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
   const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
   return clamp(outM * rrtOdt(inM * c), 0.0, 1.0);
+}
+// AgX（Blender / Filament 的胶片式映射，three.js 同款近似）：高光自然褪色而不是偏黄、偏橙，
+// 饱和的灯光颜色不会把整面墙染成一种颜色，暗部层次也比 ACES 拟合多——画面更像照片
+vec3 agxContrast(vec3 x) { vec3 x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
+vec3 agx(vec3 c) {
+  const mat3 toRec2020 = mat3(vec3(0.6274, 0.0691, 0.0164), vec3(0.3293, 0.9195, 0.0880), vec3(0.0433, 0.0113, 0.8956));
+  const mat3 fromRec2020 = mat3(vec3(1.6605, -0.1246, -0.0182), vec3(-0.5876, 1.1329, -0.1006), vec3(-0.0728, -0.0083, 1.1187));
+  const mat3 inset = mat3(vec3(0.856627153315983, 0.137318972929847, 0.11189821299995), vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903), vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859));
+  const mat3 outset = mat3(vec3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826), vec3(-0.11060664309660323, 1.157823702216272, -0.11060664309660294), vec3(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405));
+  c = inset * (toRec2020 * c);
+  c = clamp((log2(max(c, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0);
+  c = outset * agxContrast(c);
+  c = pow(max(c, vec3(0.0)), vec3(2.2));
+  return clamp(fromRec2020 * c, 0.0, 1.0);
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main() {
@@ -221,7 +236,7 @@ void main() {
   if (uAoView > 0.5) { gl_FragColor = vec4(vec3(texture2D(tAo, uv).r), 1.0); return; }
   if (uHasBloom > 0.5) col += texture2D(tBloom, uv).rgb * uBloom;
   col *= uExposure;
-  col = aces(col);
+  col = uTone > 0.5 ? agx(col) : aces(col);
   col = col * uTint + uLift * (1.0 - col);
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, uSaturation);
@@ -276,6 +291,9 @@ export class Pipeline {
   private up: WebGLRenderTarget[] = []
   private aoRt: WebGLRenderTarget | null = null
   private aoBlurRt: WebGLRenderTarget | null = null
+  /** 没有多重采样的档位（低 / 中）：合成先画到这张 8 位贴图，再用 FXAA 抗锯齿画到屏幕上 */
+  private ldr: WebGLRenderTarget | null = null
+  private readonly fxaa: Pass
   private readonly dp: Pass
   private readonly upp: Pass
   private readonly cp: Pass
@@ -286,6 +304,8 @@ export class Pipeline {
   readonly size = new Vector2(2, 2)
   /** 调试：直接显示环境光遮蔽缓冲 */
   aoView = false
+  /** 色调映射：1 = AgX（默认），0 = 旧的 ACES 拟合（对比用） */
+  tone = 1
 
   constructor(readonly renderer: WebGLRenderer, private q: QualityPreset) {
     renderer.autoClear = false
@@ -310,12 +330,14 @@ export class Pipeline {
       kernel.push(v)
     }
     this.aop = mk(AO, { tDepth: { value: null }, uProj: { value: new Matrix4() }, uInvProj: { value: new Matrix4() }, uRadius: { value: 1.0 }, uSamples: { value: 10 }, uKernel: { value: kernel } })
+    // 以前“中”档完全没有抗锯齿：楼的轮廓、栏杆、电线全是锯齿，是“游戏感”的一大来源
+    this.fxaa = mk(FXAAShader.fragmentShader, { tDiffuse: { value: null }, resolution: { value: new Vector2() } })
     this.aobp = mk(AO_BLUR, { tAo: { value: null }, tDepth: { value: null }, uInvProj: { value: new Matrix4() }, uTexel: { value: new Vector2() } })
     this.cp = mk(COMPOSITE, {
       tHdr: { value: null }, tBloom: { value: null }, tAo: { value: null }, uAo: { value: 0 }, uAoView: { value: 0 }, uHasBloom: { value: 1 }, uRes: { value: new Vector2() }, uTime: { value: 0 },
       uExposure: { value: 1 }, uBloom: { value: 0.5 }, uVignette: { value: 0.5 }, uGrain: { value: 0.04 }, uChroma: { value: 0.001 },
       uFade: { value: 0 }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uFlash: { value: new Color() }, uTint: { value: new Color(1, 1, 1) },
-      uLift: { value: new Color() }, uFreeze: { value: 0 }, uUnderwater: { value: 0 }, uLetterbox: { value: 0 }, uEyes: { value: 1 }, uGlitch: { value: 0 },
+      uLift: { value: new Color() }, uFreeze: { value: 0 }, uUnderwater: { value: 0 }, uLetterbox: { value: 0 }, uEyes: { value: 1 }, uGlitch: { value: 0 }, uTone: { value: 1 },
     })
   }
 
@@ -359,6 +381,12 @@ export class Pipeline {
     this.aoRt?.dispose()
     this.aoBlurRt?.dispose()
     this.aoRt = this.aoBlurRt = null
+    this.ldr?.dispose()
+    this.ldr = null
+    if (this.q.msaa === 0) {
+      this.ldr = new WebGLRenderTarget(Math.max(2, this.size.x), Math.max(2, this.size.y), { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+      this.ldr.texture.generateMipmaps = false
+    }
     if (this.q.ao > 0) {
       const o = { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }
       const aw = Math.max(2, this.w >> 1), ah = Math.max(2, this.h >> 1)
@@ -451,17 +479,28 @@ export class Pipeline {
     u.uLetterbox.value = fx.letterbox
     u.uEyes.value = fx.eyes
     u.uGlitch.value = fx.glitch
+    u.uTone.value = this.tone
     ;(u.uFlash.value as Color).copy(fx.flash)
     ;(u.uTint.value as Color).copy(fx.tint)
     ;(u.uLift.value as Color).copy(fx.lift)
-    r.setRenderTarget(null)
-    this.cp.render(r, null)
+    if (this.ldr) {
+      this.cp.render(r, this.ldr)
+      const fm = this.fxaa.material.uniforms
+      fm.tDiffuse.value = this.ldr.texture
+      ;(fm.resolution.value as Vector2).set(1 / this.ldr.width, 1 / this.ldr.height)
+      this.fxaa.render(r, null)
+    } else {
+      r.setRenderTarget(null)
+      this.cp.render(r, null)
+    }
   }
 
   dispose() {
     this.hdr.dispose()
     this.aoRt?.dispose()
     this.aoBlurRt?.dispose()
+    this.ldr?.dispose()
+    this.fxaa.material.dispose()
     this.aop.material.dispose()
     this.aobp.material.dispose()
     for (const t of [...this.down, ...this.up]) t.dispose()

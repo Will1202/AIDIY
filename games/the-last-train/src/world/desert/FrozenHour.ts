@@ -14,6 +14,7 @@ import { hasPbr, placeModel, preloadHdri, preloadModels, preloadPbr, surface } f
 import { TEX, fbm } from '../shared/textures'
 import { textTexture, DISPLAY, MONO, signBoard } from '../shared/text'
 import { makeSky } from '../shared/sky'
+import { SunShadow, shadowReach } from '../shared/sun'
 import { motes } from '../shared/Whale'
 import { itemModel } from '../shared/itemModels'
 import { makeTimeObj, stepTime, startRewind, endRewind, togglePause, type TimeObj } from '../../puzzles/time'
@@ -53,10 +54,10 @@ function rockGeometry(seed: number, r = 0.5) {
     const n = 1 + 0.22 * Math.sin(x * 3.1 + seed) * Math.sin(y * 2.7 + 1.7 * seed) * Math.sin(z * 2.9 + 0.3 * seed) + 0.06 * Math.sin(x * 9 + y * 8 + z * 7 + seed)
     const q = new Vector3(x * n, y * n * (y < -0.25 ? 0.86 + 0.14 * (1 + y) : 1), z * n)
     // 几刀平的断面：碎裂的石头有平的破口，不是一颗光滑的土豆
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < 7; c++) {
       const a = seed * 1.7 + c * 2.39, b = seed * 0.9 + c * 1.31
       const nrm = new Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b))
-      const over = q.dot(nrm) - (0.72 + 0.12 * Math.sin(seed + c * 3.1))
+      const over = q.dot(nrm) - (0.68 + 0.14 * Math.sin(seed + c * 3.1))
       if (over > 0) q.addScaledVector(nrm, -over)
     }
     p.setXYZ(i, q.x * r, q.y * r, q.z * r)
@@ -64,6 +65,8 @@ function rockGeometry(seed: number, r = 0.5) {
     uv[i * 2 + 1] = (y + z * 0.3) * 0.9
   }
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  // 每个面各自的法线：碎石是一个个平的破裂面，平滑的法线会让它看起来像面包或土豆
+  g = g.toNonIndexed()
   g.computeVertexNormals()
   return g
 }
@@ -159,13 +162,13 @@ export class FrozenHour extends World {
   constructor() {
     super()
     this.env.background = new Color(0x2a1a2a)
-    this.env.fogColor = new Color(0xc8906a)
+    this.env.fogColor = new Color(0xc0a488)
     this.env.fogDensity = 0.0055
     this.env.score = 'desert'
     this.env.hdri = 'kiara_9_dusk'
     this.env.envIntensity = 0.6
     this.env.interior = 0.45
-    this.env.fx = { exposure: 1.0, bloom: 0.55, bloomThreshold: 1.15, vignette: 0.45, grain: 0.03, saturation: 1.02, contrast: 1.06, tint: new Color(1.03, 0.99, 0.94), lift: new Color(0.03, 0.015, 0.03) }
+    this.env.fx = { exposure: 1.0, bloom: 0.45, bloomThreshold: 1.25, vignette: 0.3, grain: 0.025, saturation: 1.06, contrast: 1.1, tint: new Color(1.01, 1.0, 0.97), lift: new Color(0.01, 0.008, 0.012) }
     this.spawn = { x: 0, y: Y, z: 5, yaw: 0 }
     this.approachLength = 560
     this.approachTime = 24
@@ -175,7 +178,7 @@ export class FrozenHour extends World {
 
   envScene() {
     const s = new Scene()
-    const sky = makeSky({ top: new Color(0.2, 0.15, 0.35), mid: new Color(1.6, 0.9, 0.5), bottom: new Color(0.8, 0.55, 0.4), sun: new Vector3(0.6, 0.12, -0.8), sunColor: new Color(3, 1.8, 0.9), sunSize: 0.05, radius: 50, disk: 'wide' })
+    const sky = makeSky({ top: new Color(0.2, 0.3, 0.5), mid: new Color(1.5, 1.05, 0.7), bottom: new Color(0.8, 0.55, 0.4), sun: new Vector3(0.55, 0.37, -0.75), sunColor: new Color(3, 1.8, 0.9), sunSize: 0.05, radius: 50, disk: 'wide' })
     s.add(sky.mesh)
     return s
   }
@@ -186,12 +189,12 @@ export class FrozenHour extends World {
     const B = new Batcher()
     // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
     await Promise.all([preloadPbr(DESERT_PBR), preloadModels(DESERT_MODELS), preloadHdri(this.env.hdri)])
-    const sandstone = surface('cliff_side', { color: 0xf4c8a0, rough: 1, repeat: 1, fallback: { color: 0xd8b48a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.85 } })
-    const ashlar = surface('medieval_blocks_02', { color: 0xffc896, rough: 1, repeat: 0.55, fallback: { color: 0xdcb48a, map: TEX.ashlar(), normalMap: TEX.ashlarNormal(), rough: 0.82 } })
+    const sandstone = surface('cliff_side', { color: 0xdcc4ac, sat: 0.75, rough: 1, repeat: 1.6, fallback: { color: 0xd8b48a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.85 } })
+    const ashlar = surface('medieval_blocks_02', { color: 0xe0ccb8, sat: 0.7, normalScale: 0.75, rough: 1, repeat: 0.85, fallback: { color: 0xdcb48a, map: TEX.ashlar(), normalMap: TEX.ashlarNormal(), rough: 0.82 } })
     const flag = surface('red_sandstone_pavement', { color: 0xffe4c8, rough: 0.95, repeat: 0.75, fallback: { color: 0xdcbc94, map: TEX.flagstone(), normalMap: TEX.flagstoneNormal(), rough: 0.78 } })
     // 这张石板贴图本身偏暗偏灰（平均 sRGB 约 102,89,76），在线性空间里提亮、偏暖，接近沙漠里的砂岩
     if (hasPbr('red_sandstone_pavement')) {
-      flag.color.setRGB(2.8, 2.2, 1.6)
+      flag.color.setRGB(2.5, 2.1, 1.7)
       // 低角度看过去时它会反射紫色的天空、显得发灰：去掉粗糙度贴图，整体做成磨砂
       flag.roughnessMap = null
       flag.roughness = 1
@@ -199,9 +202,10 @@ export class FrozenHour extends World {
     }
     const sandM = surface('red_sand', { color: 0xffdcb4, rough: 1, repeat: 5, fallback: { color: 0xe8c49a, map: TEX.sand(), normalMap: TEX.sandNormal(), rough: 0.95, normalScale: 0.8 } })
     if (hasPbr('red_sand')) {
-      // 真实沙粒的颜色与粗糙度 + 程序化的风纹法线（风纹按 8 米一格铺，沙粒按 1.6 米一格铺）
-      sandM.normalMap = TEX.sandNormal()
-      sandM.normalScale.set(0.8, 0.8)
+      // 真实沙粒的颜色与粗糙度 + 程序化的风纹法线（风纹按 8 米一格铺，沙粒按 1.6 米一格铺）。
+      // 风纹不再是一道道等宽的平行条纹：走向、波长在变，一片有一片没有
+      sandM.normalMap = TEX.sandRipple()
+      sandM.normalScale.set(0.6, 0.6)
     }
     const gold = std({ color: 0xd8a84a, rough: 0.3, metal: 1, map: TEX.brushed() })
     const cloth = std({ color: 0xffffff, map: TEX.canvasStripe(), rough: 0.92, side: DoubleSide })
@@ -209,7 +213,7 @@ export class FrozenHour extends World {
     const wood = surface('weathered_planks', { color: 0xc89870, rough: 1, repeat: 0.8, fallback: { color: 0x7a5a3a, map: TEX.wood(), rough: 0.7 } })
 
     // ---------- 天空 ----------
-    this.sky = makeSky({ top: new Color(0.1, 0.08, 0.22), mid: new Color(1.3, 0.62, 0.32), bottom: new Color(0.6, 0.38, 0.3), sun: new Vector3(0.55, 0.1, -0.83), sunColor: new Color(2.6, 1.4, 0.6), sunSize: 0.045, stars: 0.6 })
+    this.sky = makeSky({ top: new Color(0.16, 0.28, 0.55), mid: new Color(1.25, 0.95, 0.7), bottom: new Color(0.65, 0.5, 0.4), sun: new Vector3(0.55, 0.37, -0.75), sunColor: new Color(2.6, 1.4, 0.6), sunSize: 0.045 })
     R.add(this.sky.mesh)
 
     // ---------- 沙丘地形 ----------
@@ -454,9 +458,11 @@ export class FrozenHour extends World {
     // 碎片 / 建筑部件：怀表启动后从地面浮起、悬在空中
     const dCount = Math.round(220 * q.particles + 60)
     // 碎石用岩壁的实拍贴图（之前的程序化石板贴图在圆石块上像龟壳）
-    this.debrisMat = surface('cliff_side', { color: 0xe0b896, rough: 1, repeat: 1.6, fallback: { color: 0xc8a07a, map: TEX.stone(), rough: 0.85 } })
+    this.debrisMat = surface('cliff_side', { color: 0xc4a48c, rough: 1, repeat: 2.4, fallback: { color: 0xb8987a, map: TEX.stone(), rough: 0.85 } })
     const du = this.debrisU
-    this.debrisMat.onBeforeCompile = (sh) => {
+    const tiling = this.debrisMat.onBeforeCompile.bind(this.debrisMat)
+    this.debrisMat.onBeforeCompile = (sh, r) => {
+      tiling(sh, r)
       Object.assign(sh.uniforms, du)
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 aD;\nuniform float uRise; uniform float uTime;')
@@ -467,7 +473,7 @@ export class FrozenHour extends World {
           transformed.xy = rot * transformed.xy;
           transformed.y += r * aD.y + sin(uTime * 0.2 + aD.x) * 0.05 * r;`)
     }
-    this.debrisMat.customProgramCacheKey = () => 'debris'
+    this.debrisMat.customProgramCacheKey = () => 'debris2'
     const dg = rockGeometry(1.3)
     this.debris = new InstancedMesh(dg, this.debrisMat, dCount)
     const ad = new Float32Array(dCount * 4)
@@ -518,17 +524,19 @@ export class FrozenHour extends World {
     R.add(stormM)
 
     // ---------- 灯光 ----------
-    R.add(new HemisphereLight(0xa8a0d8, 0x8a5a3a, 0.9))
-    const sun = new DirectionalLight(0xffb070, 3.6)
-    sun.position.set(80, 20, -60)
+    // 太阳做主光、天光只补一点（以前淡紫色的半球光 0.9 把整片沙漠染成粉紫、压平了明暗）
+    R.add(new HemisphereLight(0x9ca8c8, 0x8a6448, 0.3))
+    const sun = new DirectionalLight(0xffc088, 5.2)
+    // 太阳离地约 22°（以前只有 9°：沙地几乎只吃到天光，沙丘、碎石都没有体积感）
+    sun.position.set(66, 44, -55)
     sun.target.position.set(0, 0, 35)
     sun.castShadow = q.shadows
     sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize)
-    const sc = sun.shadow.camera
-    sc.left = -60; sc.right = 60; sc.top = 50; sc.bottom = -40; sc.near = 10; sc.far = 260
+    this.sunShadow = new SunShadow(sun, shadowReach(q.shadowMapSize))
+    this.sunShadow.update(new Vector3(0, Y + 1.6, 5))
     sun.shadow.bias = -0.0005
     sun.shadow.normalBias = 0.04
-    sun.shadow.radius = 3
+    sun.shadow.radius = 2
     R.add(sun, sun.target)
     const clockLight = new PointLight(0xffd080, 10, 9, 1.8)
     clockLight.position.set(0, LIFT_TOP + 2.5, HINGE.z + 2.2)

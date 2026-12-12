@@ -217,6 +217,19 @@ export const TEX = {
     return [k * 1.18, k * 0.92, k * 0.66]
   }),
   /** 沙丘风纹高度 → 法线 */
+  /**
+   * 沙地风纹（法线）：波长、走向都在慢慢变，两组纹路一片片地出现又消失，迎风面缓、背风面陡，再叠一层细沙粒。
+   * 以前的 sandNormal 是 16 道等宽的平行纹，低角度的阳光一照，整片沙漠像画出来的条纹。8 米一格、可平铺。
+   */
+  sandRipple: (size = 512) => normalFromHeight(`sandR${size}`, size, (u, v) => {
+    const warp = fbm(u, v, 3, 4, 93) * 5 + fbm(u, v, 7, 3, 94) * 1.2
+    const ridge = (x: number) => Math.pow(x * 0.5 + 0.5, 1.7)
+    const a = ridge(Math.sin((v * 11 + u * 2 + warp) * Math.PI * 2))
+    const b = ridge(Math.sin((v * 7 - u * 3 + warp * 0.8 + 0.3) * Math.PI * 2))
+    const ma = sat((fbm(u, v, 2, 3, 95) - 0.32) * 2.4)
+    const mb = sat((fbm(u, v, 3, 3, 96) - 0.5) * 2.6)
+    return a * ma * 0.7 + b * mb * 0.45 + fbm(u, v, 32, 3, 97) * 0.3
+  }, 2.2),
   sandNormal: (size = 256) => normalFromHeight(`sandN${size}`, size, (u, v) => Math.sin((v * 16 + fbm(u, v, 4, 3, 91) * 3) * Math.PI * 2) * 0.5 + fbm(u, v, 16, 2, 92) * 0.3, 3),
   /** 车厢座椅织物 */
   fabric: (size = 128) => makeTex(`fabric${size}`, size, (u, v, x, y) => {

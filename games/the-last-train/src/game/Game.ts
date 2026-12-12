@@ -1219,6 +1219,8 @@ export class Game implements GameApi {
       if (this.mode === 'play' || this.mode === 'menu') {
         this.world?.update(wdt, this.time)
         if (this.next && this.phase === 'transit') this.next.update(wdt, this.time)
+        this.world?.followSun(this.camera.position)
+        if (this.next && this.phase === 'transit') this.next.followSun(this.camera.position)
       }
       this.train.update(wdt, this.time)
       this.transit.update(wdt)

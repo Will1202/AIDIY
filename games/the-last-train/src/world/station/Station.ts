@@ -64,7 +64,7 @@ export class Station extends World {
   private boardNag = 0
   private coneGeo = new CylinderGeometry(0.12, 1.9, 4.0, 24, 1, true)
   private coneMat = new ShaderMaterial({
-    uniforms: { uI: { value: 0.32 } },
+    uniforms: { uI: { value: 0.13 } },
     vertexShader: `varying vec3 vL; varying vec3 vN; varying vec3 vV; void main(){ vL = position; vec4 w = modelMatrix * vec4(position,1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float uI; varying vec3 vL; varying vec3 vN; varying vec3 vV; void main(){ float along = clamp(0.5 - vL.y / 4.0, 0.0, 1.0); float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); gl_FragColor = vec4(vec3(1.0, 0.78, 0.5) * uI * edge * pow(1.0 - along, 1.4) * smoothstep(0.0, 0.12, along), 1.0); }`,
     blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide,
@@ -79,7 +79,7 @@ export class Station extends World {
     this.env.hdri = 'dresden_station_night'
     this.env.envIntensity = 0.35
     this.env.fx = {
-      exposure: 1.15, bloom: 0.75, bloomThreshold: 1.0, vignette: 0.55, grain: 0.04, saturation: 0.92, contrast: 1.06,
+      exposure: 1.15, bloom: 0.6, bloomThreshold: 1.1, vignette: 0.38, grain: 0.035, saturation: 0.98, contrast: 1.08,
       tint: new Color(0.97, 1.0, 1.05), lift: new Color(0.012, 0.018, 0.03),
     }
     this.spawn = { x: -6, y: PLAT_Y, z: 5.9, yaw: 0 }

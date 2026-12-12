@@ -7,6 +7,7 @@ import type { FxState } from '../engine/pipeline'
 import type { QualityPreset } from '../engine/quality'
 import type { WorldId } from '../game/types'
 import { disposeTree } from './shared/kit'
+import type { SunShadow } from './shared/sun'
 import type { GameApi } from '../game/api'
 
 export interface Interactable {
@@ -63,6 +64,13 @@ export abstract class World {
   readonly root = new Group()
   /** 根节点矩阵的逆（场景坐标 → 世界局部坐标），Game 摆放根节点时同步更新；楼的窗格按它跟着楼走 */
   readonly rootInverse = new Matrix4()
+  /** 室外世界的太阳阴影：build() 里设置，Game 每帧调用 followSun() 让阴影罩住玩家周围 */
+  protected sunShadow: SunShadow | null = null
+  private sunCenter = new Vector3()
+
+  followSun(camPos: Vector3) {
+    if (this.sunShadow) this.sunShadow.update(this.sunCenter.copy(camPos).applyMatrix4(this.rootInverse))
+  }
   readonly col = new CollisionWorld()
   readonly items: Interactable[] = []
   readonly triggers: Trigger[] = []

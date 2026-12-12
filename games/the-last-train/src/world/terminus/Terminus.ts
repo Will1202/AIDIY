@@ -15,6 +15,7 @@ import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../
 import { TEX, makeTex, fbm } from '../shared/textures'
 import { textTexture, DISPLAY, MONO, signBoard } from '../shared/text'
 import { makeSky, shopWindow, windowize } from '../shared/sky'
+import { SunShadow, shadowReach } from '../shared/sun'
 import { Whale, motes } from '../shared/Whale'
 import { itemModel } from '../shared/itemModels'
 import { FLOOR_Y } from '../shared/Train'
@@ -58,13 +59,13 @@ export class Terminus extends World {
   constructor() {
     super()
     this.env.background = new Color(0x1a2034)
-    this.env.fogColor = new Color(0x4a4a66)
+    this.env.fogColor = new Color(0x5c6068)
     this.env.fogDensity = 0.0035
     this.env.score = 'terminus'
     this.env.hdri = 'kiara_1_dawn'
-    this.env.envIntensity = 0.9
+    this.env.envIntensity = 0.45
     this.env.interior = 0.5
-    this.env.fx = { exposure: 0.95, bloom: 0.6, bloomThreshold: 1.15, vignette: 0.45, grain: 0.025, saturation: 1.0, contrast: 1.04, tint: new Color(1.0, 0.99, 1.02), lift: new Color(0.02, 0.02, 0.04) }
+    this.env.fx = { exposure: 0.95, bloom: 0.5, bloomThreshold: 1.25, vignette: 0.3, grain: 0.022, saturation: 1.05, contrast: 1.08, tint: new Color(1.0, 0.99, 0.97), lift: new Color(0.01, 0.01, 0.016) }
     this.spawn = { x: 0, y: Y, z: 4, yaw: 0 }
     this.approachLength = 900
     this.approachTime = 34
@@ -80,7 +81,7 @@ export class Terminus extends World {
 
   envScene() {
     const s = new Scene()
-    const sky = makeSky({ top: new Color(0.1, 0.14, 0.3), mid: new Color(1.4, 0.9, 0.8), bottom: new Color(0.5, 0.45, 0.6), sun: new Vector3(0.3, -0.05, -1), sunColor: new Color(3, 2, 1.4), sunSize: 0.06, radius: 50, disk: 'wide' })
+    const sky = makeSky({ top: new Color(0.1, 0.14, 0.3), mid: new Color(1.4, 0.95, 0.8), bottom: new Color(0.4, 0.42, 0.5), sun: new Vector3(1, 0.03, -0.12), sunColor: new Color(3, 2, 1.4), sunSize: 0.06, radius: 50, disk: 'wide' })
     s.add(sky.mesh)
     return s
   }
@@ -100,14 +101,14 @@ export class Terminus extends World {
     // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
     await Promise.all([preloadPbr(TERMINUS_PBR), preloadModels(TERMINUS_MODELS), preloadHdri(this.env.hdri)])
     const stone = surface('concrete_floor_worn_001', { color: 0xf0e8dc, rough: 1, repeat: 0.5, fallback: { color: 0xd8d0c4, map: TEX.concrete(), roughMap: TEX.concreteRough(), rough: 0.8 } })
-    const tiles = surface('concrete_pavement', { color: 0xf4ece4, rough: 0.9, env: 1.2, repeat: 1, fallback: { color: 0xe0dad0, map: TEX.tiles(), rough: 0.35, env: 1.4 } })
+    const tiles = surface('concrete_pavement', { color: 0xe8e2da, rough: 0.9, env: 0.7, repeat: 1, fallback: { color: 0xe0dad0, map: TEX.tiles(), rough: 0.35, env: 1.4 } })
     const iron = surface('metal_plate_02', { color: 0x5a6070, rough: 0.9, metal: 0.7, repeat: 0.6, fallback: { color: 0x2a2e36, rough: 0.5, metal: 0.8 } })
     const brass = std({ color: 0xd2a860, rough: 0.28, metal: 1, map: TEX.brushed() })
     const brick = surface('red_brick', { color: 0xe8c8b8, rough: 1, repeat: 1.2, fallback: { color: 0xc8a898, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } })
     const wood = surface('weathered_planks', { color: 0xd0a080, rough: 0.9, repeat: 0.8, fallback: { color: 0x7a5236, map: TEX.wood(), rough: 0.55 } })
     const enamel = std({ color: 0x2a4a3a, rough: 0.35, metal: 0.2 })
 
-    this.sky = makeSky({ top: new Color(0.03, 0.05, 0.15), mid: new Color(0.82, 0.46, 0.44), bottom: new Color(0.18, 0.16, 0.28), sun: new Vector3(0.25, -0.16, -1), sunColor: new Color(1.4, 0.8, 0.5), sunSize: 0.025, stars: 1 })
+    this.sky = makeSky({ top: new Color(0.03, 0.05, 0.15), mid: new Color(0.85, 0.55, 0.45), bottom: new Color(0.12, 0.13, 0.18), sun: new Vector3(1, 0.03, -0.12), sunColor: new Color(1.4, 0.8, 0.5), sunSize: 0.025, stars: 1 })
     R.add(this.sky.mesh)
     // 云海
     const cloudTex = TEX.cloud()
@@ -378,16 +379,19 @@ export class Terminus extends World {
     R.add(this.dust.points)
 
     // ---------- 灯光 ----------
-    R.add(new HemisphereLight(0x8a9ad8, 0x4a3a40, 0.9))
-    this.sun = new DirectionalLight(0xffc8a0, 1.2)
-    this.sun.position.set(40, 30, -80)
+    // 清晨：低低的太阳从街的尽头照过来，楼把长长的影子投在路上；天光只补一点冷色
+    // （以前太阳 1.2、偏紫的半球光 0.9 加紫灰色的雾，整条街是一片平平的淡紫色）
+    R.add(new HemisphereLight(0x8ea6cc, 0x5e5246, 0.3))
+    this.sun = new DirectionalLight(0xffcfa6, 3.0)
+    // 太阳在街的尽头（+X，和那片晨光同一个方向），离地平线只有十来度：光顺着街照进来，路灯、长椅、行人拖出长影子
+    this.sun.position.set(100, 18, -7)
     this.sun.target.position.set(0, 0, 5)
     this.sun.castShadow = q.shadows
     this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize)
-    const sc = this.sun.shadow.camera
-    sc.left = -50; sc.right = 50; sc.top = 30; sc.bottom = -30; sc.near = 10; sc.far = 200
+    this.sunShadow = new SunShadow(this.sun, shadowReach(q.shadowMapSize))
+    this.sunShadow.update(new Vector3(0, Y + 1.6, 4))
     this.sun.shadow.bias = -0.0005
-    this.sun.shadow.radius = 3
+    this.sun.shadow.radius = 2
     R.add(this.sun, this.sun.target)
     const warm = new PointLight(0xffd8a8, 30, 18, 1.6)
     warm.position.set(0, 5, 6)
@@ -680,12 +684,12 @@ export class Terminus extends World {
     // 日出（打破循环的结局）
     this.sunrise += (this.sunTarget - this.sunrise) * (1 - Math.exp(-dt * 0.35))
     const su = this.sky.mat.uniforms
-    ;(su.uSun.value as Vector3).set(0.25, -0.16 + this.sunrise * 0.4, -1).normalize()
+    ;(su.uSun.value as Vector3).set(1, 0.03 + this.sunrise * 0.3, -0.12).normalize()
     ;(su.uTop.value as Color).setRGB(0.05 + this.sunrise * 0.25, 0.08 + this.sunrise * 0.35, 0.2 + this.sunrise * 0.45)
     su.uStars.value = 1 - this.sunrise
     ;(su.uSunCol.value as Color).setRGB(1.4 + this.sunrise * 1.8, 0.8 + this.sunrise * 1.3, 0.5 + this.sunrise * 0.8)
     su.uTime.value = t
-    this.sun.intensity = 1.2 + this.sunrise * 3
+    this.sun.intensity = 3.0 + this.sunrise * 2.4
     // 环轨断开
     if (this.ringBreak > 0 && this.ringBreak < 1) {
       this.ringBreak = Math.min(1, this.ringBreak + dt * 0.12)

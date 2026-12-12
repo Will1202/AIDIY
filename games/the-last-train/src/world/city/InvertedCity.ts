@@ -13,6 +13,7 @@ import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../
 import { TEX } from '../shared/textures'
 import { textTexture, MONO, signBoard } from '../shared/text'
 import { makeCloudSea, makeSky, windowize } from '../shared/sky'
+import { SunShadow, shadowReach } from '../shared/sun'
 import { itemModel } from '../shared/itemModels'
 import { segmentBoxes, type SegmentDef } from '../../puzzles/bridge'
 import { S } from '../../state/store'
@@ -58,13 +59,13 @@ export class InvertedCity extends World {
   constructor() {
     super()
     this.env.background = new Color(0xe8b89a)
-    this.env.fogColor = new Color(0xd9b8a4)
+    this.env.fogColor = new Color(0xcdbfb0)
     this.env.fogDensity = 0.0045
     this.env.score = 'city'
     this.env.hdri = 'belfast_sunset_puresky'
-    this.env.envIntensity = 0.55
+    this.env.envIntensity = 0.45
     this.env.interior = 0.35
-    this.env.fx = { exposure: 1.0, bloom: 0.5, bloomThreshold: 1.25, vignette: 0.38, grain: 0.02, saturation: 1.05, contrast: 1.04, tint: new Color(1.02, 1.0, 0.98), lift: new Color(0.02, 0.015, 0.03) }
+    this.env.fx = { exposure: 1.0, bloom: 0.45, bloomThreshold: 1.3, vignette: 0.28, grain: 0.02, saturation: 1.08, contrast: 1.08, tint: new Color(1.01, 1.0, 0.99), lift: new Color(0.008, 0.008, 0.012) }
     this.spawn = { x: 0, y: Y, z: 6, yaw: 0 }
     this.approachLength = 620
     this.approachTime = 26
@@ -74,7 +75,7 @@ export class InvertedCity extends World {
 
   envScene() {
     const s = new Scene()
-    const sky = makeSky({ top: new Color(0.35, 0.55, 0.7), mid: new Color(1.4, 1.0, 0.75), bottom: new Color(0.9, 0.7, 0.6), sun: new Vector3(-0.8, 0.25, 0.3), sunColor: new Color(3, 2.2, 1.4), sunSize: 0.05, radius: 50, disk: 'wide' })
+    const sky = makeSky({ top: new Color(0.35, 0.55, 0.7), mid: new Color(1.4, 1.0, 0.75), bottom: new Color(0.9, 0.7, 0.6), sun: new Vector3(-0.4, 0.57, -0.72), sunColor: new Color(3, 2.2, 1.4), sunSize: 0.05, radius: 50, disk: 'wide' })
     s.add(sky.mesh)
     return s
   }
@@ -99,7 +100,7 @@ export class InvertedCity extends World {
     const glass = glassMat(0x9fd8d4, 0.22)
 
     // ---------- 天空与云海 ----------
-    this.sky = makeSky({ top: new Color(0.18, 0.32, 0.46), mid: new Color(1.15, 0.72, 0.52), bottom: new Color(0.55, 0.4, 0.42), sun: new Vector3(-0.85, 0.16, 0.25), sunColor: new Color(2.4, 1.6, 0.9), sunSize: 0.035 })
+    this.sky = makeSky({ top: new Color(0.2, 0.38, 0.62), mid: new Color(1.1, 0.92, 0.78), bottom: new Color(0.6, 0.55, 0.55), sun: new Vector3(-0.4, 0.57, -0.72), sunColor: new Color(2.4, 1.6, 0.9), sunSize: 0.035 })
     R.add(this.sky.mesh)
     this.clouds = makeCloudSea(-70, new Color(1.25, 0.95, 0.82), new Color(0.45, 0.35, 0.42))
     ;(this.clouds.mat.uniforms.uFogCol.value as Color).copy(this.env.fogColor)
@@ -467,21 +468,25 @@ export class InvertedCity extends World {
     }
 
     // ---------- 灯光 ----------
-    const hemi = new HemisphereLight(0x9fc4d8, 0xffb48a, 1.1)
+    // 光比：以前天光（半球光 1.1 + 环境图 0.55 + 云海反光 1.4）和太阳（3.2）差不多亮，整座城一片平光、看不出影子。
+    // 现在太阳是主光，天光只做补光，楼与楼之间、楼下的广场都有清楚的明暗
+    const hemi = new HemisphereLight(0x9fc4d8, 0xffb48a, 0.28)
     R.add(hemi)
-    this.sun = new DirectionalLight(0xffd2a0, 3.2)
-    this.sun.position.set(-90, 34, 40)
-    this.sun.target.position.set(0, 10, 55)
+    this.sun = new DirectionalLight(0xffdcb8, 5.4)
+    // 傍晚的金色阳光从列车背后、云海那一侧斜照过来，离地约 35°。以前太阳只有十几度高：照到水平地面上的光只剩三成，
+    // 地面亮度几乎全靠天光，影子又淡又平。现在广场和朝向列车的楼面被照亮，路灯、长椅、树在地上投出清楚的影子
+    this.sun.position.set(-40, 67, -72)
+    this.sun.target.position.set(0, 10, 0)
     this.sun.castShadow = q.shadows
     this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize)
-    const sc = this.sun.shadow.camera
-    sc.left = -70; sc.right = 70; sc.top = 60; sc.bottom = -50; sc.near = 10; sc.far = 260
+    this.sunShadow = new SunShadow(this.sun, shadowReach(q.shadowMapSize))
+    this.sunShadow.update(new Vector3(0, Y + 1.6, 6))
     this.sun.shadow.bias = -0.0006
     this.sun.shadow.normalBias = 0.04
-    this.sun.shadow.radius = 3
+    this.sun.shadow.radius = 2
     R.add(this.sun, this.sun.target)
     // 云海反射上来的暖光（照亮倒悬城市的底面）
-    const bounce = new DirectionalLight(0xffa070, 1.4)
+    const bounce = new DirectionalLight(0xffa070, 0.5)
     bounce.position.set(20, -60, 30)
     bounce.target.position.set(0, 20, 60)
     R.add(bounce, bounce.target)

@@ -74,7 +74,7 @@ export class AbyssStation extends World {
     this.env.fogDensity = 0.02
     this.env.score = 'abyss'
     this.env.openness = 0.6
-    this.env.fx = { exposure: 1.15, bloom: 0.85, bloomThreshold: 0.9, vignette: 0.6, grain: 0.035, saturation: 1.0, contrast: 1.05, tint: new Color(0.92, 1.0, 1.06), lift: new Color(0.0, 0.015, 0.03) }
+    this.env.fx = { exposure: 1.15, bloom: 0.85, bloomThreshold: 0.9, vignette: 0.45, grain: 0.03, saturation: 1.0, contrast: 1.05, tint: new Color(0.92, 1.0, 1.06), lift: new Color(0.0, 0.015, 0.03) }
     this.spawn = { x: 0, y: Y, z: 4, yaw: 0 }
     this.approachLength = 540
     this.approachTime = 30

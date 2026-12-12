@@ -28,11 +28,18 @@ export function makeSky(o: SkyOpts) {
       void main(){
         vec3 d = normalize(vP);
         float y = mix(d.y, -d.y, uFlip);
-        vec3 col = y > 0.0 ? mix(uMid, uTop, pow(clamp(y, 0.0, 1.0), 0.55)) : mix(uMid, uBot, pow(clamp(-y, 0.0, 1.0), 0.45));
         vec3 sd = normalize(mix(uSun, uSun * vec3(1.0, -1.0, 1.0), uFlip));
+        // 地平线的颜色随方位变化：朝太阳的一侧暖而亮，背对太阳的一侧偏冷、偏暗（以前一圈地平线一个颜色，
+        // 整片天像一张渐变贴纸）；地平线上再压一层薄薄的亮霾
+        float az = dot(normalize(d.xz + vec2(1e-5)), normalize(sd.xz + vec2(1e-5))) * 0.5 + 0.5;
+        vec3 mid = uMid * mix(vec3(0.6, 0.7, 0.93), vec3(1.14, 1.02, 0.88), smoothstep(0.0, 1.0, az));
+        vec3 col = y > 0.0 ? mix(mid, uTop, pow(clamp(y, 0.0, 1.0), 0.5)) : mix(mid, uBot, pow(clamp(-y, 0.0, 1.0), 0.45));
+        col += mid * 0.22 * exp(-abs(y) * 16.0);
         float s = max(dot(d, sd), 0.0);
-        // 朝太阳一侧的大范围暖色
-        col += uSunCol * pow(s, 1.0 / max(uSunSize, 1e-4) * 0.05) * 0.6;
+        // 太阳周围的前向散射（Henyey-Greenstein，g = 0.76）：越靠近太阳越亮，比以前的一大片均匀暖色自然
+        float hg = 0.4224 / pow(1.5776 - 1.52 * dot(d, sd), 1.5);
+        col += uSunCol * hg * 0.012;
+        col += uSunCol * pow(s, 1.0 / max(uSunSize, 1e-4) * 0.05) * 0.3;
         // 旧日轮角半径有 12°～18°，画面里像一块发光的大圆斑；电影感的日轮约 1.5°～3°，外加一圈光晕，落到地平线以下时只剩光晕
         float wide = smoothstep(1.0 - uSunSize, 1.0 - uSunSize * 0.6, s) * 6.0;
         float ang = acos(clamp(dot(d, sd), -1.0, 1.0));
@@ -114,7 +121,11 @@ const IDENTITY = new Matrix4()
 export function windowize(m: MeshStandardMaterial, glow: Color, o: WindowOpts = {}) {
   const density = o.density ?? 0.45, floor = o.floor ?? 3.2, bay = o.bay ?? 2.2, yOff = o.yOff ?? 0, day = o.day ?? 0.06
   const f = (v: number) => v.toFixed(3)
-  m.onBeforeCompile = (sh) => {
+  // 实拍材质（surface()）自带打破重复的着色器钩子：先跑它，再加窗户
+  const prev = m.onBeforeCompile.bind(m)
+  const prevKey = m.customProgramCacheKey.bind(m)
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r)
     sh.uniforms.uGlow = { value: glow }
     sh.uniforms.uSpace = { value: o.space ?? IDENTITY }
     sh.vertexShader = sh.vertexShader
@@ -241,7 +252,7 @@ export function windowize(m: MeshStandardMaterial, glow: Color, o: WindowOpts = 
           }
         }`)
   }
-  m.customProgramCacheKey = () => `win3-${density}-${floor}-${bay}-${yOff}-${day}`
+  m.customProgramCacheKey = () => `${prevKey()}-win3-${density}-${floor}-${bay}-${yOff}-${day}`
   return m
 }
 

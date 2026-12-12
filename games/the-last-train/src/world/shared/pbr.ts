@@ -62,6 +62,8 @@ export interface SurfaceOpts {
   emissiveIntensity?: number
   transparent?: boolean
   opacity?: number
+  /** 实拍贴图的饱和度倍率（1 = 原样） */
+  sat?: number
   /** Node 测试或加载失败时用的程序化材质 */
   fallback?: StdOpts
 }
@@ -97,7 +99,44 @@ export function surface(id: string, o: SurfaceOpts = {}): MeshStandardMaterial {
   const ns = o.normalScale ?? 1
   m.normalScale.set(ns, ns)
   if (o.side !== undefined) m.side = o.side
+  breakTiling(m, 0.32, o.sat ?? 1)
   return m
+}
+
+/**
+ * 打破贴图的重复：一张 1～2 米见方的贴图铺满整面墙、整片地，远看是一格一格一模一样的网格，这是“假”的主要来源之一。
+ * 这里按贴图坐标叠两层很平滑的程序噪声（几格贴图大小、十来格贴图大小），乘到颜色上：一片片没有规律的深浅和冷暖起伏，
+ * 粗糙度也跟着轻微起伏（脏的地方更哑）。不用贴图本身放大取样——木纹、砖缝那种结构很强的贴图放大后会变成大波浪。
+ * sat：实拍贴图的饱和度倍率（有些照片本身很黄，比如米色墙和大理石，整座博物馆会被它们染成一片褐色）。
+ * windowize 等后续的着色器修改会先调用这里的钩子。
+ */
+export function breakTiling(m: MeshStandardMaterial, amount = 0.32, sat = 1) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        float tileH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float tileN(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(tileH(i), tileH(i + vec2(1.0, 0.0)), f.x), mix(tileH(i + vec2(0.0, 1.0)), tileH(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`)
+      .replace('#include <map_fragment>', `
+        float macroK = 1.0;
+        #ifdef USE_MAP
+        {
+          vec4 texel = texture2D(map, vMapUv);
+          texel.rgb = mix(vec3(dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722))), texel.rgb, ${sat.toFixed(2)});
+          diffuseColor *= texel;
+          float n1 = tileN(vMapUv * 0.37 + 3.7), n2 = tileN(vMapUv * 0.093 + 11.1);
+          macroK = mix(0.8, 1.2, n1 * 0.6 + n2 * 0.4);
+          vec3 tint = vec3(1.0 + (n2 - 0.5) * 0.08, 1.0, 1.0 - (n2 - 0.5) * 0.08);
+          diffuseColor.rgb *= mix(vec3(1.0), macroK * tint, ${amount.toFixed(2)} * 2.0);
+        }
+        #endif`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * mix(1.0, 2.0 - macroK, 0.35), 0.04, 1.0);`)
+  }
+  m.customProgramCacheKey = () => `tile2-${amount}-${sat}`
 }
 
 /** 真实贴图是否已加载（给需要额外调整的地方用） */

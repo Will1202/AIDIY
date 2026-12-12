@@ -127,13 +127,13 @@ export class Train {
     const roofM = surface('metal_plate_02', { color: 0x4a5468, rough: 0.9, metal: 0.5, repeat: 0.4, fallback: { color: 0x1a1f28, rough: 0.6, metal: 0.4 } })
     const floorM = surface('walnut_veneer', { color: 0x8a7a70, rough: 0.9, repeat: 1.2, fallback: { color: 0x3a3330, rough: 0.8, map: TEX.wood(), metal: 0 } })
     // 车厢内壁与顶棚是刷过漆的板子：法线压得很浅，只留一点细微的起伏，不要像毛坯墙
-    const wall = surface('beige_wall_001', { color: 0xf6ecd8, rough: 0.7, repeat: 0.6, normalScale: 0.3, fallback: { color: 0xd8ccb0, rough: 0.55 } })
+    const wall = surface('beige_wall_001', { color: 0xeee4d2, sat: 0.55, rough: 0.7, repeat: 0.6, normalScale: 0.3, fallback: { color: 0xd8ccb0, rough: 0.55 } })
     const woodM = surface('fine_grained_wood', { color: 0xd8b090, rough: 0.8, repeat: 0.9, fallback: { color: 0x6b4a32, rough: 0.45, map: TEX.wood() } })
     const seatM = surface('poly_wool_herringbone', { color: 0xc04848, rough: 1, repeat: 2.2, fallback: { color: 0xffffff, rough: 0.9, map: TEX.fabric() } })
     const chrome = std({ color: 0xd8dde2, rough: 0.18, metal: 1 })
     const glass = glassMat(0xa8c0d0, 0.12)
     glass.envMapIntensity = 0.9
-    this.lampMat = glowMat(0xffe3b0, 3)
+    this.lampMat = glowMat(0xffe3b0, 2.2)
     // 机车侧窗：之前是一整块平涂的暖光，近看像一张白纸。改成看得出驾驶室里面的样子：
     // 顶灯的光斑、下方的仪表台和几颗表盘的光点、座椅靠背的剪影、一道斜的反光、深色窗框
     const cabWin = makeTex('cabWindow', 96, (u, v) => {
@@ -464,7 +464,8 @@ export class Train {
 
     // ---------- 车厢灯光（两盏暖光点光源，不投影） ----------
     for (const x of [-5, 5]) {
-      const l = new PointLight(0xffd9a0, 22, 16, 1.5)
+      // 衰减按接近真实的平方反比算：灯下亮、两盏灯之间和车厢两头暗一些，不再是一片均匀的平光
+      const l = new PointLight(0xffd9a0, 26, 15, 1.9)
       l.position.set(x, ROOF_Y - 0.4, 0)
       g.add(l)
       this.lights.push(l)
@@ -761,8 +762,8 @@ export class Train {
     let flicker = 1
     if (this.interiorTarget > 0.5 && this.interior < 0.98) flicker = 0.6 + 0.4 * Math.sin(t * 47) * Math.sin(t * 13)
     const lv = Math.max(0, this.interior * flicker)
-    for (const l of this.lights) l.intensity = 22 * lv * this.interiorScale
-    this.lampMat.emissiveIntensity = 3 * lv * (0.5 + this.interiorScale * 0.5)
+    for (const l of this.lights) l.intensity = 26 * lv * this.interiorScale
+    this.lampMat.emissiveIntensity = 2.2 * lv * (0.5 + this.interiorScale * 0.5)
     this.flick += dt
     this.windowGlowMat.emissive.setRGB(1, 0.78, 0.52)
     this.windowGlowMat.emissiveIntensity = 0.9 * lv

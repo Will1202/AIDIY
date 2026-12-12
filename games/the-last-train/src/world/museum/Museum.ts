@@ -12,7 +12,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, trs, yieldFrame } from '../shared/kit'
-import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
+import { hasPbr, placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, fbm, makeTex } from '../shared/textures'
 import { textTexture, MONO } from '../shared/text'
 import { itemModel } from '../shared/itemModels'
@@ -67,7 +67,7 @@ export class Museum extends World {
     this.env.hdri = 'museum_of_ethnography'
     this.env.envIntensity = 0.28
     this.env.interior = 0.7
-    this.env.fx = { exposure: 1.05, bloom: 0.5, bloomThreshold: 1.2, vignette: 0.5, grain: 0.03, saturation: 0.95, contrast: 1.05, tint: new Color(1.03, 1.0, 0.96), lift: new Color(0.02, 0.015, 0.01) }
+    this.env.fx = { exposure: 1.05, bloom: 0.45, bloomThreshold: 1.25, vignette: 0.34, grain: 0.025, saturation: 1.0, contrast: 1.08, tint: new Color(1.0, 1.0, 0.98), lift: new Color(0.008, 0.007, 0.006) }
     this.spawn = { x: 0, y: Y, z: 6, yaw: 0 }
     this.approachLength = 520
     this.approachTime = 22
@@ -90,22 +90,26 @@ export class Museum extends World {
     const B = new Batcher()
     // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
     await Promise.all([preloadPbr(MUSEUM_PBR), preloadModels(MUSEUM_MODELS), preloadHdri(this.env.hdri)])
-    const marble = surface('marble_01', { color: 0xfffaf2, rough: 0.5, env: 1.4, repeat: 0.4, fallback: { color: 0xe8e2d8, map: TEX.marble(), rough: 0.18, env: 1.4 } })
-    const wall = surface('beige_wall_001', { color: 0xfbf2e2, rough: 1, repeat: 0.4, fallback: { color: 0xece4d4, map: TEX.plaster(), rough: 0.9 } })
-    const dado = surface('walnut_veneer', { color: 0x7a5844, rough: 0.8, repeat: 0.8, fallback: { color: 0x3a2418, map: TEX.wood(), rough: 0.55 } })
+    const marble = surface('marble_01', { color: 0xffffff, sat: 0.4, rough: 0.5, env: 1.4, repeat: 0.4, fallback: { color: 0xe8e2d8, map: TEX.marble(), rough: 0.18, env: 1.4 } })
+    const wall = surface('beige_wall_001', { color: 0xffffff, sat: 0.2, rough: 1, repeat: 0.4, fallback: { color: 0xece4d4, map: TEX.plaster(), rough: 0.9 } })
+    const dado = surface('walnut_veneer', { color: 0x7a5844, rough: 0.8, repeat: 1.4, fallback: { color: 0x3a2418, map: TEX.wood(), rough: 0.55 } })
     const wallDark = surface('beige_wall_001', { color: 0xb05c52, rough: 1, repeat: 0.4, fallback: { color: 0x5a2a28, rough: 0.9 } })
+    // 实拍的米色墙和大理石本身很黄（平均色红蓝比约 2），去掉大部分饱和度、再提亮成米白色和浅灰白的石材
+    if (hasPbr('beige_wall_001')) wall.color.setRGB(2.15, 2.12, 2.1)
+    if (hasPbr('marble_01')) marble.color.setRGB(1.45, 1.43, 1.4)
     const gold = std({ color: 0xc9a35a, rough: 0.3, metal: 1, map: TEX.brushed() })
     const velvet = std({ color: 0x6a1a1c, rough: 1 })
-    const wood = surface('walnut_veneer', { color: 0x9a7058, rough: 0.8, repeat: 0.8, fallback: { color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 } })
-    const doorWood = surface('dark_paneled_wood', { color: 0xc8a088, rough: 0.9, repeat: 0.5, fallback: { color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 } })
+    const wood = surface('walnut_veneer', { color: 0x9a7058, rough: 0.8, repeat: 1.4, fallback: { color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 } })
+    const doorWood = surface('dark_paneled_wood', { color: 0xc8a088, rough: 0.9, repeat: 1.0, fallback: { color: 0x4a2e1e, map: TEX.wood(), rough: 0.5 } })
     const glass = new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.12, depthWrite: false, clearcoat: 1, envMapIntensity: 2 })
     this.tm = {
       dado,
-      panel: surface('walnut_veneer', { color: 0xa87c60, rough: 0.75, repeat: 1, fallback: { color: 0x5a3a26, map: TEX.wood(), rough: 0.45 } }),
+      panel: surface('walnut_veneer', { color: 0xa87c60, rough: 0.75, repeat: 1.6, fallback: { color: 0x5a3a26, map: TEX.wood(), rough: 0.45 } }),
       gold,
       base: std({ color: 0x1c1410, rough: 0.5 }),
-      cornice: surface('beige_wall_001', { color: 0xfffaf0, rough: 1, repeat: 0.5, fallback: { color: 0xf4ecdc, map: TEX.plaster(), rough: 0.85 } }),
+      cornice: surface('beige_wall_001', { color: 0xffffff, sat: 0.2, rough: 1, repeat: 0.5, fallback: { color: 0xf4ecdc, map: TEX.plaster(), rough: 0.85 } }),
     }
+    if (hasPbr('beige_wall_001')) this.tm.cornice.color.setRGB(2.3, 2.28, 2.25)
 
     // ---------- 站台 + 长廊展厅 ----------
     B.box(marble, 0, Y - 0.5, 7.8, 70, 1, 12.4, 0, 3)
@@ -524,8 +528,9 @@ export class Museum extends World {
     this.buildMirrorHall(B, marble, wall, gold)
 
     // ---------- 灯光 ----------
-    R.add(new HemisphereLight(0xfff2e0, 0x3a2a20, 0.75))
-    const sky = new DirectionalLight(0xfff0dc, 1.6)
+    // 展厅的天光是中性的白（以前偏暖的天光 + 米黄的墙 + 胡桃木，整座博物馆一片橙褐），暖色只留给照画的射灯和壁灯
+    R.add(new HemisphereLight(0xf0f2f6, 0x3a3430, 0.75))
+    const sky = new DirectionalLight(0xf6f4f0, 1.6)
     sky.position.set(4, 30, 26)
     sky.target.position.set(0, 0, 24)
     R.add(sky, sky.target)

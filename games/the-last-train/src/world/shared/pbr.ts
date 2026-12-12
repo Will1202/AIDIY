@@ -1,7 +1,7 @@
 // 真实 PBR 贴图与道具模型（Poly Haven，CC0 公共领域）。文件在 public/tex 与 public/models，来源与许可见 ASSETS.md。
 // 用法：世界的 build() 开头先 await preloadPbr([...]) / preloadModels([...])，之后同步调用 surface() / placeModel()。
 // Node 测试环境没有图片解码，这里返回程序化的后备材质和空的占位组，场景结构与碰撞保持一致。
-import { Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, NoColorSpace, Texture, TextureLoader, type Material, type Object3D, type Side } from 'three'
+import { EquirectangularReflectionMapping, Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, NoColorSpace, Texture, TextureLoader, type Material, type Object3D, type Side } from 'three'
 import { std, type StdOpts } from './kit'
 
 const hasDom = typeof document !== 'undefined' && typeof Image !== 'undefined'
@@ -66,10 +66,13 @@ export interface SurfaceOpts {
   fallback?: StdOpts
 }
 
+// 每个材质用原图的一个克隆（各自的 repeat）。克隆和原图共用同一份图像，three.js 按图像给显存里的贴图计数，
+// 所以克隆不标记 shared：离开世界时随材质一起释放，最后一个用到它的材质释放后这张贴图就离开显存；
+// 原图留在内存里，再回到这个世界时重新上传即可，不用重新下载。
 function clone(t: Texture, rx: number, ry: number) {
   const c = t.clone()
   c.repeat.set(rx, ry)
-  c.userData.shared = true
+  delete c.userData.shared
   return c
 }
 
@@ -193,3 +196,27 @@ export function placeModel(parent: Object3D, id: string, o: PlaceOpts): Group {
   parent.add(g)
   return g
 }
+
+// ---------------- HDR 环境图（真实拍摄的全景光照，用来生成反射与环境光） ----------------
+const hdris = new Map<string, Promise<Texture | null>>()
+const hdriReady = new Map<string, Texture>()
+
+export async function preloadHdri(id?: string): Promise<void> {
+  if (!hasDom || !id) return
+  let p = hdris.get(id)
+  if (!p) {
+    p = import('three/examples/jsm/loaders/HDRLoader.js').then(({ HDRLoader }) => new Promise<Texture | null>((res) => {
+      new HDRLoader().load(`${base()}hdri/${id}.hdr`, (t) => {
+        t.mapping = EquirectangularReflectionMapping
+        t.userData.shared = true
+        hdriReady.set(id, t)
+        res(t)
+      }, undefined, () => res(null))
+    }))
+    hdris.set(id, p)
+  }
+  await p
+}
+
+/** 已加载的 HDR（没有或加载失败时为 null，调用方退回程序化环境） */
+export const getHdri = (id?: string): Texture | null => (id ? hdriReady.get(id) ?? null : null)

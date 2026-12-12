@@ -42,7 +42,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      # THE LAST TRAIN's CC0 textures and models (Poly Haven) are not stored in the repository:
+      # THE LAST TRAIN's CC0 textures, HDR environments and models (Poly Haven) are not stored in the repository:
       # they are fetched and recompressed here, and cached between runs. If the fetch fails the
       # game falls back to its procedural materials, so it never blocks the deploy.
       - name: Restore THE LAST TRAIN assets
@@ -52,6 +52,7 @@ jobs:
           path: |
             games/the-last-train/public/tex
             games/the-last-train/public/models
+            games/the-last-train/public/hdri
           key: ltrain-assets-${{ hashFiles('games/the-last-train/assets.json', 'games/the-last-train/scripts/fetch_assets.py') }}
 
       - name: Fetch THE LAST TRAIN assets
@@ -68,6 +69,7 @@ jobs:
           path: |
             games/the-last-train/public/tex
             games/the-last-train/public/models
+            games/the-last-train/public/hdri
           key: ${{ steps.ltassets.outputs.cache-primary-key }}
 
       - name: Test and build every work

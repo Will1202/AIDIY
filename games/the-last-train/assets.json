@@ -1,8 +1,12 @@
 {
-  "about": "CC0 1.0 textures and models from Poly Haven (https://polyhaven.com). Not stored in the repository: scripts/fetch_assets.py downloads and recompresses them into public/ (GitHub Actions does this before every Pages build; locally run `npm run assets`). See ASSETS.md.",
+  "about": "CC0 1.0 textures, HDR environments and models from Poly Haven (https://polyhaven.com). Not stored in the repository: scripts/fetch_assets.py downloads and recompresses them into public/ (GitHub Actions does this before every Pages build; locally run `npm run assets`). See ASSETS.md.",
   "textures": {
     "resolution": "1k",
-    "size": { "color": 1024, "normal": 1024, "rough": 512 },
+    "size": {
+      "color": 1024,
+      "normal": 1024,
+      "rough": 512
+    },
     "ids": [
       "anti_slip_concrete",
       "beige_wall_001",
@@ -38,16 +42,36 @@
     "resolution": "1k",
     "textureSize": 512,
     "heroTextureSize": 1024,
-    "hero": ["bronze_whale_statue", "marble_bust_01", "vintage_grandfather_clock_01"],
-    "ids": [
+    "hero": [
+      "antique_ceramic_vase_01",
       "bronze_whale_statue",
+      "fancy_picture_frame_01",
+      "gothic_statue",
+      "horse_statue_01",
+      "marble_bust_01",
+      "vintage_grandfather_clock_01"
+    ],
+    "ids": [
+      "antique_ceramic_vase_01",
+      "bronze_whale_statue",
+      "cardboard_box_01",
       "Chandelier_02",
+      "fancy_picture_frame_01",
+      "gothic_statue",
+      "horse_statue_01",
       "korean_fire_extinguisher_01",
       "marble_bust_01",
       "metal_trash_can",
+      "modular_fire_escape",
+      "namaqualand_boulder_04",
+      "outdoor_table_chair_set_01",
       "painted_wooden_bench",
+      "quiver_tree_02",
       "security_camera_01",
+      "shrub_04",
       "street_lamp_01",
+      "street_lamp_02",
+      "trashbag",
       "utility_box_01",
       "vintage_grandfather_clock_01",
       "vintage_suitcase",
@@ -55,6 +79,16 @@
       "wine_barrel_01",
       "wooden_crate_01",
       "wooden_lantern_01"
+    ]
+  },
+  "hdris": {
+    "resolution": "1k",
+    "ids": [
+      "belfast_sunset_puresky",
+      "dresden_station_night",
+      "kiara_1_dawn",
+      "kiara_9_dusk",
+      "museum_of_ethnography"
     ]
   }
 }

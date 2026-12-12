@@ -12,7 +12,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, trs, yieldFrame } from '../shared/kit'
-import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
+import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, fbm, makeTex } from '../shared/textures'
 import { textTexture, MONO } from '../shared/text'
 import { itemModel } from '../shared/itemModels'
@@ -33,7 +33,7 @@ const SPOT = v3(35.2, 3.3, 10)
 const SOLUTION = 0
 
 const MUSEUM_PBR = ['marble_01', 'beige_wall_001', 'walnut_veneer', 'dark_paneled_wood', 'leather_red_02']
-const MUSEUM_MODELS = ['bronze_whale_statue', 'marble_bust_01', 'Chandelier_02', 'vintage_grandfather_clock_01']
+const MUSEUM_MODELS = ['bronze_whale_statue', 'marble_bust_01', 'Chandelier_02', 'vintage_grandfather_clock_01', 'horse_statue_01', 'fancy_picture_frame_01', 'gothic_statue', 'antique_ceramic_vase_01']
 
 export class Museum extends World {
   readonly id = 'museum' as const
@@ -64,6 +64,8 @@ export class Museum extends World {
     this.env.fogColor = new Color(0x2a2420)
     this.env.fogDensity = 0.012
     this.env.score = 'museum'
+    this.env.hdri = 'museum_of_ethnography'
+    this.env.envIntensity = 0.28
     this.env.interior = 0.7
     this.env.fx = { exposure: 1.05, bloom: 0.5, bloomThreshold: 1.2, vignette: 0.5, grain: 0.03, saturation: 0.95, contrast: 1.05, tint: new Color(1.03, 1.0, 0.96), lift: new Color(0.02, 0.015, 0.01) }
     this.spawn = { x: 0, y: Y, z: 6, yaw: 0 }
@@ -87,7 +89,7 @@ export class Museum extends World {
     const R = this.root
     const B = new Batcher()
     // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
-    await Promise.all([preloadPbr(MUSEUM_PBR), preloadModels(MUSEUM_MODELS)])
+    await Promise.all([preloadPbr(MUSEUM_PBR), preloadModels(MUSEUM_MODELS), preloadHdri(this.env.hdri)])
     const marble = surface('marble_01', { color: 0xfffaf2, rough: 0.5, env: 1.4, repeat: 0.4, fallback: { color: 0xe8e2d8, map: TEX.marble(), rough: 0.18, env: 1.4 } })
     const wall = surface('beige_wall_001', { color: 0xfbf2e2, rough: 1, repeat: 0.4, fallback: { color: 0xece4d4, map: TEX.plaster(), rough: 0.9 } })
     const dado = surface('walnut_veneer', { color: 0x7a5844, rough: 0.8, repeat: 0.8, fallback: { color: 0x3a2418, map: TEX.wood(), rough: 0.55 } })
@@ -206,6 +208,19 @@ export class Museum extends World {
       placeModel(R, 'marble_bust_01', { x: sx * 2.8, y: Y + 1.12, z: 13.4, rotY: Math.PI + sx * 0.25, scale: 1.45 })
       this.col.slab(sx * 2.8, 13.4, 0.5, 0.5, Y, Y + 1.8, { tag: 'bust', walkable: false })
     }
+    // 东侧：白瓷马（与西侧的青铜鲸相对），墙上一幅真正的油画；西端：青铜像与青花瓷瓶（均为 CC0 扫描模型）
+    B.box(marble, 19, Y + 0.45, 8.6, 0.9, 0.9, 0.9)
+    B.box(gold, 19, Y + 0.91, 8.6, 0.96, 0.03, 0.96)
+    placeModel(R, 'horse_statue_01', { x: 19, y: Y + 0.92, z: 8.6, rotY: -Math.PI * 0.6, scale: 4.6 })
+    this.col.slab(19, 8.6, 0.9, 0.9, Y, Y + 1.9, { tag: 'statue', walkable: false })
+    placeModel(R, 'fancy_picture_frame_01', { x: 19, y: 3.4, z: 13.955, rotY: Math.PI, scale: 3.3, cast: false })
+    B.box(marble, -32.6, Y + 0.2, 9.4, 1.9, 0.4, 1.9)
+    placeModel(R, 'gothic_statue', { x: -32.6, y: Y + 0.4, z: 9.4, rotY: Math.PI / 2, scale: 1.1 })
+    this.col.slab(-32.6, 9.4, 1.9, 1.9, Y, Y + 2.3, { tag: 'statue', walkable: false })
+    B.box(marble, -33.6, Y + 0.55, 5.6, 0.6, 1.1, 0.6)
+    B.box(gold, -33.6, Y + 1.11, 5.6, 0.66, 0.03, 0.66)
+    placeModel(R, 'antique_ceramic_vase_01', { x: -33.6, y: Y + 1.12, z: 5.6, rotY: 0.6, scale: 1.7 })
+    this.col.slab(-33.6, 5.6, 0.6, 0.6, Y, Y + 1.9, { tag: 'vase', walkable: false })
     for (const x of [-22.5, -12.5, 12.5, 22.5]) {
       placeModel(R, 'Chandelier_02', { x, y: 5.2, z: 9, scale: 1.6, cast: false, glow: { match: 'bulb', color: 0xffd8a0, intensity: 6 } })
     }

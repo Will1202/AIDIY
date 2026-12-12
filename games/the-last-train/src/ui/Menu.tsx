@@ -141,7 +141,7 @@ function Credits() {
       <h2>制作信息</h2>
       <p>THE LAST TRAIN — 永不抵达的末班列车<br />一个在浏览器里运行的第一人称探索解谜游戏。</p>
       <h3>原创内容</h3>
-      <p>世界观、剧情、对白、档案文字、关卡与谜题均为原创。<br />全部声音（Web Audio 实时合成）、文字贴图、天空与大部分几何都在运行时生成；墙面、地面、金属、木材等材质贴图和少量道具模型来自 Poly Haven（CC0 1.0 公共领域），清单见项目里的 ASSETS.md。</p>
+      <p>世界观、剧情、对白、档案文字、关卡与谜题均为原创。<br />全部声音（Web Audio 实时合成）、文字贴图、天空与大部分几何都在运行时生成；墙面、地面、金属、木材等材质贴图、道具模型和 HDR 环境光来自 Poly Haven（CC0 1.0 公共领域），清单见项目里的 ASSETS.md。</p>
       <h3>技术</h3>
       <p>three.js（MIT）· React（MIT）· Zustand（MIT）· Vite（MIT）<br />字体：Cormorant Garamond（SIL OFL 1.1）· Geist Mono（SIL OFL 1.1）<br />中文使用系统自带字体。</p>
       <h3>致敬</h3>

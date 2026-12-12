@@ -8,7 +8,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs, yieldFrame } from '../shared/kit'
-import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
+import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, makeTex } from '../shared/textures'
 import { DigitScreen, textTexture, DISPLAY, MONO } from '../shared/text'
 import { Rain } from '../shared/Rain'
@@ -34,7 +34,7 @@ const OFFICE = { x0: 4, x1: 12.6, z0: 9.4, z1: 14 }
 const STATION_PBR = ['concrete_floor_worn_001', 'interior_tiles', 'anti_slip_concrete', 'metal_plate_02', 'rusty_metal_02', 'red_brick', 'beige_wall_001', 'weathered_planks', 'corrugated_iron_02']
 
 /** 车站的道具模型（Poly Haven，CC0） */
-const STATION_MODELS = ['WetFloorSign_01', 'metal_trash_can', 'korean_fire_extinguisher_01', 'security_camera_01', 'vintage_suitcase']
+const STATION_MODELS = ['WetFloorSign_01', 'metal_trash_can', 'korean_fire_extinguisher_01', 'security_camera_01', 'vintage_suitcase', 'trashbag', 'cardboard_box_01', 'street_lamp_02']
 
 export class Station extends World {
   readonly id = 'station' as const
@@ -76,6 +76,8 @@ export class Station extends World {
     this.env.fogColor = new Color(0x0b1018)
     this.env.fogDensity = 0.026
     this.env.score = 'station'
+    this.env.hdri = 'dresden_station_night'
+    this.env.envIntensity = 0.35
     this.env.fx = {
       exposure: 1.15, bloom: 0.75, bloomThreshold: 1.0, vignette: 0.55, grain: 0.04, saturation: 0.92, contrast: 1.06,
       tint: new Color(0.97, 1.0, 1.05), lift: new Color(0.012, 0.018, 0.03),
@@ -117,7 +119,7 @@ export class Station extends World {
     const q = this.q
     const B = new Batcher()
     // ---------- 材质（真实贴图来自 Poly Haven，CC0；Node 测试里退回程序化材质） ----------
-    await Promise.all([preloadPbr(STATION_PBR), preloadModels(STATION_MODELS)])
+    await Promise.all([preloadPbr(STATION_PBR), preloadModels(STATION_MODELS), preloadHdri(this.env.hdri)])
     const concrete = surface('concrete_floor_worn_001', { color: 0x9a9690, rough: 1, repeat: 0.5, fallback: { color: 0x8a8682, map: TEX.concrete(), roughMap: TEX.concreteRough(), rough: 1, metal: 0 } })
     const darkConcrete = surface('concrete_floor_worn_001', { color: 0x5c5a56, rough: 1, repeat: 1, fallback: { color: 0x4a4844, map: TEX.concrete(), rough: 0.95 } })
     const tilesM = surface('interior_tiles', { color: 0xd8d0c2, rough: 0.8, repeat: 0.8, fallback: { color: 0xb8b2a6, map: TEX.tiles(), rough: 0.75 } })
@@ -637,6 +639,13 @@ export class Station extends World {
     this.col.cyl(2.4, 9.15, 0.25, PLAT_Y, PLAT_Y + 0.8, { tag: 'prop' })
     for (const x of [-30, 30]) placeModel(R, 'security_camera_01', { x, y: CANOPY.y - 0.25, z: 8.9, rotY: Math.PI + (x > 0 ? 0.5 : -0.5), cast: false })
     placeModel(R, 'vintage_suitcase', { x: -9.6, y: PLAT_Y, z: 15.7, rotY: 0.4 })
+    // 垃圾桶旁的垃圾袋和压扁的纸箱；候车室门口两侧的壁灯（灯泡发光）
+    placeModel(R, 'trashbag', { x: 15.1, y: PLAT_Y, z: 8.9, rotY: 0.8 })
+    this.col.cyl(15.1, 8.9, 0.28, PLAT_Y, PLAT_Y + 0.55, { tag: 'prop' })
+    placeModel(R, 'cardboard_box_01', { x: -27.6, y: PLAT_Y, z: 8.85, rotY: 0.3 })
+    placeModel(R, 'cardboard_box_01', { x: -27.5, y: PLAT_Y + 0.34, z: 8.8, rotY: -0.4 })
+    this.col.cyl(-27.55, 8.85, 0.3, PLAT_Y, PLAT_Y + 0.7, { tag: 'prop' })
+    for (const x of [-15.8, -12.2]) placeModel(R, 'street_lamp_02', { x, y: PLAT_Y + 2.5, z: FZ, rotY: Math.PI, glow: { match: 'bulb', color: 0xffc070, intensity: 7 } })
     this.col.slab(-9.6, 15.7, 0.8, 0.5, PLAT_Y, PLAT_Y + 0.6, { tag: 'prop' })
 
     // ---------- 灯光 ----------

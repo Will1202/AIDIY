@@ -9,7 +9,7 @@ import {
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs, yieldFrame } from '../shared/kit'
-import { placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
+import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX } from '../shared/textures'
 import { textTexture, MONO, signBoard } from '../shared/text'
 import { makeCloudSea, makeSky, windowize } from '../shared/sky'
@@ -28,7 +28,7 @@ const C1 = v3(2.9, Y, 27.2)
 const C2 = v3(2.9, H, 73.0)
 
 const CITY_PBR = ['concrete_wall_008', 'grey_tiles', 'blue_metal_plate', 'metal_plate_02', 'rock_face', 'weathered_planks']
-const CITY_MODELS = ['metal_trash_can', 'utility_box_01']
+const CITY_MODELS = ['metal_trash_can', 'utility_box_01', 'shrub_04', 'outdoor_table_chair_set_01', 'modular_fire_escape', 'street_lamp_02']
 
 export class InvertedCity extends World {
   readonly id = 'city' as const
@@ -61,6 +61,8 @@ export class InvertedCity extends World {
     this.env.fogColor = new Color(0xd9b8a4)
     this.env.fogDensity = 0.0045
     this.env.score = 'city'
+    this.env.hdri = 'belfast_sunset_puresky'
+    this.env.envIntensity = 0.55
     this.env.interior = 0.35
     this.env.fx = { exposure: 1.0, bloom: 0.5, bloomThreshold: 1.25, vignette: 0.38, grain: 0.02, saturation: 1.05, contrast: 1.04, tint: new Color(1.02, 1.0, 0.98), lift: new Color(0.02, 0.015, 0.03) }
     this.spawn = { x: 0, y: Y, z: 6, yaw: 0 }
@@ -84,7 +86,7 @@ export class InvertedCity extends World {
     const UB = new Batcher()
     // ---------- 材质 ----------
     // 真实贴图（Poly Haven，CC0）；Node 测试里退回程序化材质
-    await Promise.all([preloadPbr(CITY_PBR), preloadModels(CITY_MODELS)])
+    await Promise.all([preloadPbr(CITY_PBR), preloadModels(CITY_MODELS), preloadHdri(this.env.hdri)])
     const ivory = surface('concrete_wall_008', { color: 0xf4eee2, rough: 0.9, repeat: 0.45, fallback: { color: 0xe8e0d0, map: TEX.concrete(), rough: 0.7 } })
     const stone = surface('grey_tiles', { color: 0xeee2cc, rough: 0.85, repeat: 0.9, fallback: { color: 0xcfc6b4, map: TEX.tiles(), rough: 0.6 } })
     const brass = std({ color: 0xc9a35a, rough: 0.28, metal: 1, map: TEX.brushed() })
@@ -253,9 +255,15 @@ export class InvertedCity extends World {
     }
     const P = this.props
     ;([[-6.5, 9.5, P.leaves], [6.5, 9.5, P.blossom], [6.2, 12.8, P.leaves], [-5.6, 26.2, P.blossom]] as [number, number, MeshStandardMaterial][])
-      .forEach(([x, z, m], i) => this.planterTree(B, x, z, Y, 1, m, i))
+      .forEach(([x, z], i) => this.planterTree(B, R, x, z, Y, 1, i))
     for (const [x, z] of [[-4.5, 8.5], [4.5, 8.5], [4.5, 21.5], [-4.5, 20.5]] as [number, number][]) this.lampPost(B, x, z, Y, 1)
     for (const sx of [-1, 1] as const) this.parkBench(B, sx * 5.3, 15, Y, 1, sx)
+    // 户外咖啡桌椅（CC0）与档案馆门口两侧的壁灯
+    for (const [x, z, r] of [[7.4, 18.2, 0.4], [9.8, 14.6, -0.3]] as [number, number, number][]) {
+      placeModel(R, 'outdoor_table_chair_set_01', { x, y: Y, z, rotY: r })
+      this.col.box(x, Y + 0.45, z, 0.85, 0.9, 1.85, { yaw: r, tag: 'cafe', walkable: false })
+    }
+    for (const z of [20.9, 24.1]) placeModel(R, 'street_lamp_02', { x: 9.1, y: Y + 2.6, z, rotY: -Math.PI / 2, glow: { match: 'bulb', color: 0xffc890, intensity: 6 } })
     // 道具（CC0）：电车站旁的垃圾桶与配电箱
     placeModel(R, 'metal_trash_can', { x: -8.4, y: Y, z: 24.6, rotY: 0.8 })
     this.col.cyl(-8.4, 24.6, 0.35, Y, Y + 0.9, { tag: 'prop' })
@@ -272,6 +280,13 @@ export class InvertedCity extends World {
       B.box(brass, x, Y + h + 0.6, z, w * 0.42, 1.2, d * 0.42)
       B.cyl(brass, x, Y + h + 4, z, 0.25, 6, 8, 0.05)
       this.rooftop(B, x, z, w, d, Y + h, 1, Math.round(x + z))
+      // 面向广场的两座楼外墙挂着铁质消防梯（CC0，三层一节，叠两节）
+      if ((x === 24 && z === 27) || (x === -23 && z === 26)) {
+        const face = x > 0 ? x - w / 2 : x + w / 2
+        for (let k = 0; k < 2; k++) {
+          placeModel(R, 'modular_fire_escape', { x: face + (x > 0 ? -0.78 : 0.78), y: Y + 7.05 + k * 9.76, z: z + (x > 0 ? -0.93 : 0.93), rotY: x > 0 ? -Math.PI / 2 : Math.PI / 2 })
+        }
+      }
       if (Math.abs(x) < 26) this.col.slab(x, z, w, d, Y - 2, Y + h, { tag: 'tower' })
       this.island(B, rock, x, z, w + 4, d + 4, Y - 1.0, 26)
     }
@@ -423,34 +438,16 @@ export class InvertedCity extends World {
     this.lampPost(UB, 4.5, 56, H, -1)
     this.lampPost(UB, -4.5, 70, H, -1)
     this.lampPost(UB, 4.5, 69.5, H, -1)
-    this.planterTree(UB, -5, 59.6, H, -1, P.leaves, 5)
-    this.planterTree(UB, 5, 66, H, -1, P.blossom, 6)
+    this.planterTree(UB, U, -5, 59.6, H, -1, 5)
+    this.planterTree(UB, U, 5, 66, H, -1, 6)
     this.parkBench(UB, 5.3, 62.6, H, -1, 1)
     this.parkBench(UB, -5.3, 68, H, -1, -1)
     for (const [x, z] of [[-5.5, 94], [5.5, 94], [-6.5, 108.5], [6.5, 108.5]] as [number, number][]) this.lampPost(UB, x, z, H, -1)
-    this.planterTree(UB, -7, 101, H, -1, P.blossom, 7)
-    this.planterTree(UB, 7, 101, H, -1, P.leaves, 8)
+    this.planterTree(UB, U, -7, 101, H, -1, 7)
+    this.planterTree(UB, U, 7, 101, H, -1, 8)
     UB.build(U, 'upper')
     await yieldFrame()
 
-    // ---------- 反重力环（两城之间缓慢旋转） ----------
-    const ringMat = std({ color: 0xc9a35a, rough: 0.25, metal: 1 })
-    const coreM = glowMat(0x8fffe8, 3)
-    for (const [x, y, z, r] of [[-20, 17, 40, 4], [22, 14, 60, 5], [-26, 20, 88, 3.5], [16, 22, 104, 3]] as [number, number, number, number][]) {
-      const g = new Group()
-      const t1 = new Mesh(new TorusGeometry(r, 0.18, 10, 64), ringMat)
-      const t2 = new Mesh(new TorusGeometry(r * 0.72, 0.12, 10, 48), ringMat)
-      t2.rotation.x = Math.PI / 2
-      const c = new Mesh(new SphereGeometry(r * 0.12, 16, 12), coreM)
-      g.add(t1, t2, c)
-      g.position.set(x, y, z)
-      R.add(g)
-      this.rings.push(t1, t2)
-      t1.userData.speed = 0.2
-      t1.userData.axis = 1
-      t2.userData.speed = 0.35
-      t2.userData.axis = 0
-    }
     // 远处的下层城区（装饰）
     const farLower: [number, number, number, number, number, MeshStandardMaterial][] = [
       [-60, 30, 14, 12, 30, towerA], [-70, 80, 12, 14, 46, towerB], [64, 34, 12, 12, 36, towerC], [70, 90, 14, 10, 28, towerA], [0, 250, 20, 14, 40, towerB], [-60, 240, 12, 12, 52, towerA], [64, 245, 10, 12, 34, towerC],
@@ -515,16 +512,21 @@ export class InvertedCity extends World {
   }
 
   /** 花坛与树。y 是地面高度，g = 1 立在地上，g = -1 倒挂在上城楼板底面 */
-  private planterTree(B: Batcher, x: number, z: number, y: number, g: 1 | -1, m: MeshStandardMaterial, i: number) {
+  private planterTree(B: Batcher, parent: Object3D, x: number, z: number, y: number, g: 1 | -1, i: number) {
     const P = this.props
     B.box(P.ivory, x, y + g * 0.3, z, 1.6, 0.6, 1.6)
     B.box(P.brass, x, y + g * 0.62, z, 1.66, 0.04, 1.66)
     B.box(P.soil, x, y + g * 0.58, z, 1.4, 0.04, 1.4)
-    B.cyl(P.bark, x, y + g * 1.7, z, g > 0 ? 0.12 : 0.07, 2.3, 8, g > 0 ? 0.07 : 0.12)
+    B.cyl(P.bark, x, y + g * 1.55, z, g > 0 ? 0.11 : 0.06, 1.9, 8, g > 0 ? 0.06 : 0.11)
+    // 三根斜伸的枝干
     for (let k = 0; k < 3; k++) {
-      const a = k * 2.1 + i
-      const r = 0.75 + ((k + i) % 3) * 0.18
-      B.add(new IcosahedronGeometry(r, 1), m, trs(x + Math.cos(a) * 0.45, y + g * (2.9 + k * 0.32), z + Math.sin(a) * 0.45, a, a * 0.7, 0))
+      const a = i * 1.3 + k * 2.1
+      B.add(new CylinderGeometry(0.03, 0.05, 1.1, 6), P.bark, trs(x + Math.cos(a) * 0.28, y + g * 2.6, z + Math.sin(a) * 0.28, Math.sin(a) * 0.55 * g, 0, -Math.cos(a) * 0.55 * g))
+    }
+    // 树冠：真实灌木模型（CC0，透明叶片）从树干顶端一簇簇向外伸，代替原来的多面体球
+    for (let k = 0; k < 5; k++) {
+      const a = i * 1.7 + (k / 5) * Math.PI * 2
+      placeModel(parent, 'shrub_04', { x: x + Math.cos(a) * 0.15, y: y + g * (2.35 + (k % 3) * 0.28), z: z + Math.sin(a) * 0.15, rotX: g > 0 ? 0 : Math.PI, rotY: a, scale: 3.4 + (k % 2) * 0.7 })
     }
     this.col.slab(x, z, 1.6, 1.6, Math.min(y, y + g * 0.62), Math.max(y, y + g * 0.62), { walkable: false, tag: 'planter' })
   }

@@ -1,13 +1,13 @@
 # 素材来源与许可
 
-THE LAST TRAIN 的贴图和道具模型分两类：
+THE LAST TRAIN 的贴图、道具模型和环境光分两类：
 
 - **程序化生成**：大部分几何、所有文字贴图（站牌、告示、展签、画）、天空、雨、沙粒、水面与全部声音，都在运行时由代码生成。
-- **CC0 开放素材**：下面列出的贴图和模型来自 [Poly Haven](https://polyhaven.com)，许可证为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公共领域，可商用，不要求署名；这里仍然注明来源）。
+- **CC0 开放素材**：下面列出的贴图、模型和 HDR 全景来自 [Poly Haven](https://polyhaven.com)，许可证为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公共领域，可商用，不要求署名；这里仍然注明来源）。
 
-这些素材**不存放在仓库里**，也不需要留在本机：`scripts/fetch_assets.py` 按 `assets.json` 从 Poly Haven 下载 1K 版本，在内存里压缩（颜色 1024、法线 1024、粗糙度 512 的 JPEG；模型贴图 512，三件主要展品 1024）后直接写进 `public/tex`、`public/models`。GitHub Actions 在每次部署前运行它（结果缓存在 Actions 缓存里），线上网站从自己的地址提供这些文件，运行时不引用任何第三方链接。
+这些素材**不存放在仓库里**，也不需要留在本机：`scripts/fetch_assets.py` 按 `assets.json` 从 Poly Haven 下载 1K 版本，逐个核对官方公布的 MD5，在内存里压缩（颜色 1024、法线 1024、粗糙度 512 的 JPEG；模型贴图 512，博物馆展品 1024；HDR 原样保存）后直接写进 `public/tex`、`public/models`、`public/hdri`。GitHub Actions 在每次部署前运行它（结果缓存在 Actions 缓存里），线上网站从自己的地址提供这些文件，运行时不引用任何第三方链接。
 
-本地想看到真实材质：`npm run assets`（需要 Python 3 和 Pillow），约 22 MB，删掉 `public/tex`、`public/models` 即可还原。没有这些文件时（或下载失败时），游戏自动退回程序化材质，不会报错。`src/test/assets.test.ts` 检查清单与代码一致。
+本地想看到真实材质：`npm run assets`（需要 Python 3 和 Pillow），约 42 MB，删掉 `public/tex`、`public/models`、`public/hdri` 即可还原。没有这些文件时（或下载失败时），游戏自动退回程序化材质和程序化环境光，不会报错。`src/test/assets.test.ts` 检查清单与代码一致。
 
 ## 贴图（PBR：颜色 / 法线 / 粗糙度）
 
@@ -46,14 +46,26 @@ THE LAST TRAIN 的贴图和道具模型分两类：
 
 | 素材 | 用在哪里 |
 |:--|:--|
+| [antique_ceramic_vase_01](https://polyhaven.com/a/antique_ceramic_vase_01) | 记忆博物馆西端的青花瓷瓶 |
 | [bronze_whale_statue](https://polyhaven.com/a/bronze_whale_statue) | 记忆博物馆长廊的青铜鲸 |
+| [cardboard_box_01](https://polyhaven.com/a/cardboard_box_01) | 午夜车站垃圾桶旁压扁的纸箱 |
 | [Chandelier_02](https://polyhaven.com/a/Chandelier_02) | 记忆博物馆长廊吊灯 |
+| [fancy_picture_frame_01](https://polyhaven.com/a/fancy_picture_frame_01) | 记忆博物馆东侧墙上的油画（画框与画） |
+| [gothic_statue](https://polyhaven.com/a/gothic_statue) | 记忆博物馆西端的青铜像 |
+| [horse_statue_01](https://polyhaven.com/a/horse_statue_01) | 记忆博物馆东侧的白瓷马 |
 | [korean_fire_extinguisher_01](https://polyhaven.com/a/korean_fire_extinguisher_01) | 午夜车站与深海站配电室的灭火器 |
 | [marble_bust_01](https://polyhaven.com/a/marble_bust_01) | 记忆博物馆圆厅门口的大理石胸像 |
 | [metal_trash_can](https://polyhaven.com/a/metal_trash_can) | 午夜车站、倒悬都市的垃圾桶 |
+| [modular_fire_escape](https://polyhaven.com/a/modular_fire_escape) | 倒悬都市广场两侧高楼外墙的消防梯 |
+| [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04) | 时间沙漠营地边缘的巨石 |
+| [outdoor_table_chair_set_01](https://polyhaven.com/a/outdoor_table_chair_set_01) | 倒悬都市档案馆前的露天咖啡桌椅 |
 | [painted_wooden_bench](https://polyhaven.com/a/painted_wooden_bench) | 终点站站房前的木长椅 |
+| [quiver_tree_02](https://polyhaven.com/a/quiver_tree_02) | 时间沙漠营地边缘的箭袋树 |
 | [security_camera_01](https://polyhaven.com/a/security_camera_01) | 午夜车站雨棚下的监控摄像头 |
+| [shrub_04](https://polyhaven.com/a/shrub_04) | 倒悬都市花坛树的树冠（每棵树由几株拼成） |
 | [street_lamp_01](https://polyhaven.com/a/street_lamp_01) | 终点站闸机外街道的路灯 |
+| [street_lamp_02](https://polyhaven.com/a/street_lamp_02) | 午夜车站候车室门口、倒悬都市档案馆门口、终点站三扇站房门两侧的壁灯 |
+| [trashbag](https://polyhaven.com/a/trashbag) | 午夜车站垃圾桶旁的垃圾袋 |
 | [utility_box_01](https://polyhaven.com/a/utility_box_01) | 倒悬都市电车站旁的配电箱 |
 | [vintage_grandfather_clock_01](https://polyhaven.com/a/vintage_grandfather_clock_01) | 记忆博物馆“等待”厅的落地钟 |
 | [vintage_suitcase](https://polyhaven.com/a/vintage_suitcase) | 午夜车站候车室、终点站长椅旁的旧皮箱 |
@@ -61,6 +73,18 @@ THE LAST TRAIN 的贴图和道具模型分两类：
 | [wine_barrel_01](https://polyhaven.com/a/wine_barrel_01) | 时间沙漠营地的木桶 |
 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | 时间沙漠营地的小木箱 |
 | [wooden_lantern_01](https://polyhaven.com/a/wooden_lantern_01) | 时间沙漠大帐篷里的提灯 |
+
+## HDR 环境光（1K 全景）
+
+只用来生成反射和环境光（预滤波后照亮材质），看得见的天空仍是程序化的。深海站在水下，沿用程序化环境。
+
+| 素材 | 用在哪里 |
+|:--|:--|
+| [belfast_sunset_puresky](https://polyhaven.com/a/belfast_sunset_puresky) | 倒悬都市 |
+| [dresden_station_night](https://polyhaven.com/a/dresden_station_night) | 午夜车站 |
+| [kiara_1_dawn](https://polyhaven.com/a/kiara_1_dawn) | 终点站 |
+| [kiara_9_dusk](https://polyhaven.com/a/kiara_9_dusk) | 时间沙漠 |
+| [museum_of_ethnography](https://polyhaven.com/a/museum_of_ethnography) | 记忆博物馆 |
 
 ## 其他
 

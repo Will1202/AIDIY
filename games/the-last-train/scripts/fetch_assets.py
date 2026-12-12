@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch THE LAST TRAIN's CC0 textures and models from Poly Haven and recompress them into public/.
+"""Fetch THE LAST TRAIN's CC0 textures, HDR environments and models from Poly Haven and recompress them into public/.
 
 The repository does not store these files. GitHub Actions runs this script before building the
 Pages site; to see the real materials locally, run `npm run assets` (Python 3.9+ with Pillow).
@@ -11,6 +11,7 @@ back to its procedural materials, so a failed fetch never breaks the build (use 
 
 Usage: python -I scripts/fetch_assets.py <publicDir> [--strict] [--force] [--marker <path>]
 """
+import hashlib
 import io
 import json
 import os
@@ -30,7 +31,7 @@ SAFE_REL = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_./-]*$')
 LANCZOS = getattr(Image, 'Resampling', Image).LANCZOS
 
 
-def get(url):
+def get(url, md5=None):
     last = None
     for attempt in range(3):
         try:
@@ -38,6 +39,9 @@ def get(url):
                 data = r.read(MAX_BYTES + 1)
             if len(data) > MAX_BYTES:
                 raise ValueError('file too large: ' + url)
+            # Poly Haven publishes an md5 for every file: refuse anything that doesn't match
+            if md5 and hashlib.md5(data).hexdigest() != md5:
+                raise ValueError('md5 mismatch: ' + url)
             return data
         except Exception as e:  # noqa: BLE001 - retried, then reported
             last = e
@@ -49,7 +53,8 @@ def pick(files, keys, res):
     for k in keys:
         for fmt in ('jpg', 'png'):
             try:
-                return files[k][res][fmt]['url']
+                f = files[k][res][fmt]
+                return f['url'], f.get('md5')
             except (KeyError, TypeError):
                 pass
     raise KeyError(f'none of {keys} at {res}')
@@ -70,11 +75,11 @@ def texture(tid, out, cfg, force):
     os.makedirs(d, exist_ok=True)
     files = json.loads(get(API + tid))
     res, size = cfg['resolution'], cfg['size']
-    color = Image.open(io.BytesIO(get(pick(files, ['Diffuse', 'diff', 'coll1'], res)))).convert('RGB')
+    color = Image.open(io.BytesIO(get(*pick(files, ['Diffuse', 'diff', 'coll1'], res)))).convert('RGB')
     save_jpeg(color, targets[0], size['color'], 82)
-    normal = Image.open(io.BytesIO(get(pick(files, ['nor_gl'], res)))).convert('RGB')
+    normal = Image.open(io.BytesIO(get(*pick(files, ['nor_gl'], res)))).convert('RGB')
     save_jpeg(normal, targets[1], size['normal'], 86, normal=True)
-    rough = Image.open(io.BytesIO(get(pick(files, ['Rough', 'rough'], res)))).convert('L')
+    rough = Image.open(io.BytesIO(get(*pick(files, ['Rough', 'rough'], res)))).convert('L')
     save_jpeg(rough, targets[2], size['rough'], 82)
     return 'ok'
 
@@ -85,7 +90,7 @@ def model(mid, out, cfg, force):
         return 'cached'
     files = json.loads(get(API + mid))
     g = files['gltf'][cfg['resolution']]['gltf']
-    gltf = json.loads(get(g['url']))
+    gltf = json.loads(get(g['url'], g.get('md5')))
     size = cfg['heroTextureSize'] if mid in cfg.get('hero', []) else cfg['textureSize']
     os.makedirs(d, exist_ok=True)
     for rel, info in g.get('include', {}).items():
@@ -94,7 +99,7 @@ def model(mid, out, cfg, force):
             raise ValueError(f'unsafe path in {mid}: {rel}')
         path = os.path.join(d, *rel.split('/'))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        data = get(info['url'])
+        data = get(info['url'], info.get('md5'))
         low = rel.lower()
         if low.endswith('.jpg') or low.endswith('.jpeg'):
             im = Image.open(io.BytesIO(data)).convert('RGB')
@@ -112,6 +117,18 @@ def model(mid, out, cfg, force):
     return 'ok'
 
 
+def hdri(hid, out, cfg, force):
+    path = os.path.join(out, 'hdri', hid + '.hdr')
+    if not force and os.path.exists(path):
+        return 'cached'
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = json.loads(get(API + hid))['hdri'][cfg['resolution']]['hdr']
+    data = get(f['url'], f.get('md5'))
+    with open(path, 'wb') as fh:
+        fh.write(data)
+    return 'ok'
+
+
 def main(argv):
     if not argv or argv[0].startswith('-'):
         print(__doc__)
@@ -123,6 +140,7 @@ def main(argv):
         man = json.load(f)
     failed = []
     jobs = [(texture, i, man['textures']) for i in man['textures']['ids']] + [(model, i, man['models']) for i in man['models']['ids']]
+    jobs += [(hdri, i, man['hdris']) for i in man.get('hdris', {}).get('ids', [])]
     for fn, aid, cfg in jobs:
         try:
             status = fn(aid, out, cfg, force)
@@ -130,7 +148,7 @@ def main(argv):
         except Exception as e:  # noqa: BLE001 - reported below; the game has fallbacks
             failed.append(aid)
             print(f'{fn.__name__:8s} {aid:32s} FAILED: {e}')
-    total = sum(os.path.getsize(os.path.join(r, n)) for sub in ('tex', 'models') for r, _, ns in os.walk(os.path.join(out, sub)) for n in ns)
+    total = sum(os.path.getsize(os.path.join(r, n)) for sub in ('tex', 'models', 'hdri') for r, _, ns in os.walk(os.path.join(out, sub)) for n in ns)
     print(f'{len(jobs) - len(failed)}/{len(jobs)} assets ready, {total / 1e6:.1f} MB in {out}')
     if failed:
         print('warning: missing assets fall back to procedural materials:', ', '.join(failed))

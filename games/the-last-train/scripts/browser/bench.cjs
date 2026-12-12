@@ -69,6 +69,9 @@ const SCENES = [
           g.player.setGravity(s.g || 1)
           L.tp(s.pos[0], s.pos[1], s.pos[2], s.yaw, s.pitch)
           g.player.locked = true
+        } else if (g.mode !== 'menu') {
+          // 第二档起，“主菜单”要先真的回到菜单，否则测到的是上一个场景
+          await g.toMenu()
         }
         await new Promise((r) => setTimeout(r, 1500))
         const times = []

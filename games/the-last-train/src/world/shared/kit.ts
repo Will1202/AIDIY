@@ -184,7 +184,7 @@ export function disposeTree(root: Object3D) {
     if (Array.isArray(mat)) mat.forEach((x) => mats.add(x))
     else if (mat) mats.add(mat)
   })
-  // 带 userData.shared 的几何 / 材质 / 贴图是跨世界复用的（道具模型、CC0 贴图），离开世界时不释放
+  // 带 userData.shared 的几何 / 材质 / 贴图是跨世界复用的（道具模型、程序化贴图缓存），离开世界时不释放
   for (const g of geos) if (!g.userData.shared) g.dispose()
   for (const m of mats) {
     if (m.userData.shared) continue

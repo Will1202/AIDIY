@@ -4,4 +4,5 @@ dist/
 # CC0 素材不进仓库：部署时由 scripts/fetch_assets.py 下载（本地：npm run assets）
 public/tex/
 public/models/
+public/hdri/
 .assets-complete

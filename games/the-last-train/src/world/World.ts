@@ -52,6 +52,10 @@ export interface WorldEnv {
   openness: number
   /** 车厢灯光倍率：白天的世界里车厢灯要暗一些，否则车内过曝 */
   interior?: number
+  /** 真实 HDR 环境图（public/hdri/<id>.hdr）：有它时用它生成反射与环境光，否则用 envScene() */
+  hdri?: string
+  /** 环境光（scene.environmentIntensity）强度 */
+  envIntensity?: number
 }
 
 export abstract class World {

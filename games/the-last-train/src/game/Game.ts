@@ -1,6 +1,6 @@
 // 游戏总控：渲染循环、世界加载 / 卸载、列车行驶状态机、玩家与交互、过场、存档、UI 同步。
 import {
-  Color, FogExp2, Matrix4, Mesh, Object3D, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer, type Texture,
+  Color, FogExp2, Matrix4, Mesh, Object3D, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from 'three'
 import { Pipeline, defaultFx, lerpFx, type FxState } from '../engine/pipeline'
 import { QUALITY, guessQuality, isTouchDevice, type QualityLevel, type QualityPreset } from '../engine/quality'
@@ -13,7 +13,7 @@ import type { GameApi, Note, Shot } from './api'
 import { WORLDS, type EndingId, type MomentId, type WorldId } from './types'
 import { World, type Interactable } from '../world/World'
 import { Train, CAR_HALF, FLOOR_Y, DOOR_X, TRAIN_PBR } from '../world/shared/Train'
-import { preloadPbr } from '../world/shared/pbr'
+import { getHdri, preloadPbr } from '../world/shared/pbr'
 import { Conductor } from '../world/shared/Conductor'
 import { Transit } from '../world/Transit'
 import { rimMaterial, yieldFrame } from '../world/shared/kit'
@@ -100,7 +100,8 @@ export class Game implements GameApi {
   private fpsAcc = 0
   private fpsN = 0
   private flashes: { t: number; s: number; thunder: boolean }[] = []
-  private envTex: Texture | null = null
+  // 预滤波后的环境贴图：整个渲染目标都要释放（只释放 .texture 会漏掉帧缓冲与显存）
+  private envRt: WebGLRenderTarget | null = null
   private pmrem: PMREMGenerator | null = null
   private fade = 0
   private fadeTarget = 0
@@ -414,17 +415,25 @@ export class Game implements GameApi {
     this.fxTarget = { ...defaultFx(), ...fx, flash: new Color(), tint: (e.fx.tint ?? new Color(1, 1, 1)).clone(), lift: (e.fx.lift ?? new Color(0, 0, 0)).clone() }
     if (instant) lerpFx(this.fx, this.fx, this.fxTarget, 1)
     // 环境贴图
-    const es = w.envScene()
-    if (this.envTex) { this.envTex.dispose(); this.envTex = null }
-    if (es && this.pmrem) {
-      this.envTex = this.pmrem.fromScene(es, 0.02).texture
-      es.traverse((o) => {
-        const m = o as Mesh
-        m.geometry?.dispose()
-        ;(m.material as { dispose?: () => void } | undefined)?.dispose?.()
-      })
+    if (this.envRt) { this.envRt.dispose(); this.envRt = null }
+    const hdr = getHdri(e.hdri)
+    if (hdr && this.pmrem) {
+      // 真实拍摄的 HDR 全景：预滤波后作为反射与环境光；原图在显存里只用这一次
+      this.envRt = this.pmrem.fromEquirectangular(hdr)
+      hdr.dispose()
+    } else {
+      const es = w.envScene()
+      if (es && this.pmrem) {
+        this.envRt = this.pmrem.fromScene(es, 0.02)
+        es.traverse((o) => {
+          const m = o as Mesh
+          m.geometry?.dispose()
+          ;(m.material as { dispose?: () => void } | undefined)?.dispose?.()
+        })
+      }
     }
-    this.scene.environment = this.envTex
+    this.scene.environment = this.envRt?.texture ?? null
+    this.scene.environmentIntensity = hdr ? e.envIntensity ?? 1 : 1
     this.audio.setScore(e.score)
     this.transit.setColor(WORLDS[w.id].accent)
     this.train.interiorScale = e.interior ?? 1

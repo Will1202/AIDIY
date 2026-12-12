@@ -5,12 +5,11 @@
 //          站上去恢复时间上到塔顶 → 时间悖论：一根指针向前、一根向后，让两根同时停在 12 点 → 取得碎片与指针
 //          → 下塔、出塔、恢复钟塔时间让它再次倒下成桥 → 回到列车。
 import {
-  Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4,
-  Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight, Quaternion, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3, ConeGeometry, IcosahedronGeometry,
+  Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight, Quaternion, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3, ConeGeometry, IcosahedronGeometry, ExtrudeGeometry, Path, Shape,
 } from 'three'
 import { World, v3 } from '../World'
 import { Batcher, boxGeo, glowMat, std, trs, yieldFrame } from '../shared/kit'
-import { hasPbr, placeModel, preloadModels, preloadPbr, surface } from '../shared/pbr'
+import { hasPbr, placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, fbm } from '../shared/textures'
 import { textTexture, DISPLAY, MONO, signBoard } from '../shared/text'
 import { makeSky } from '../shared/sky'
@@ -37,7 +36,63 @@ interface TimeTarget {
 }
 
 const DESERT_PBR = ['cliff_side', 'medieval_blocks_02', 'red_sandstone_pavement', 'red_sand', 'hessian_230', 'weathered_planks']
-const DESERT_MODELS = ['wooden_crate_01', 'wine_barrel_01', 'wooden_lantern_01']
+const DESERT_MODELS = ['wooden_crate_01', 'wine_barrel_01', 'wooden_lantern_01', 'quiver_tree_02', 'namaqualand_boulder_04']
+
+/** 齿轮：外圈一圈梯形齿，中间轴孔，轮辐之间挖出圆形减重孔，挤出并倒角 */
+function gearGeometry(teeth: number, r: number, tooth: number, thick: number, holes: number) {
+  const sh = new Shape()
+  const prof = [0, 0.16, 0.48, 0.64]
+  for (let t = 0; t < teeth; t++) {
+    for (let k = 0; k < 4; k++) {
+      const a = ((t + prof[k]) / teeth) * Math.PI * 2
+      const rr = k === 1 || k === 2 ? r + tooth : r
+      if (t === 0 && k === 0) sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr)
+      else sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr)
+    }
+  }
+  sh.closePath()
+  const axle = new Path()
+  axle.absarc(0, 0, r * 0.13, 0, Math.PI * 2, true)
+  sh.holes.push(axle)
+  for (let h = 0; h < holes; h++) {
+    const a = (h / holes) * Math.PI * 2
+    const p = new Path()
+    p.absarc(Math.cos(a) * r * 0.56, Math.sin(a) * r * 0.56, r * (holes > 6 ? 0.17 : 0.21), 0, Math.PI * 2, true)
+    sh.holes.push(p)
+  }
+  const g = new ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2, curveSegments: 10 })
+  g.translate(0, 0, -thick / 2)
+  return g
+}
+
+/** 罗马数字：金属条拼成（I 一竖，V 两斜，X 两交叉），上下带衬线；返回总宽度 */
+function romanNumeral(B: Batcher, mat: MeshStandardMaterial, text: string, h: number) {
+  const w = h * 0.12, d = h * 0.11, gap = w * 0.8
+  const serif = (cx: number, cy: number, len: number) => B.box(mat, cx, cy, 0, len, w * 0.42, d)
+  let x = 0
+  for (const ch of text) {
+    if (ch === 'I') {
+      B.box(mat, x + w / 2, 0, 0, w, h, d)
+      serif(x + w / 2, h / 2, w * 2.4)
+      serif(x + w / 2, -h / 2, w * 2.4)
+      x += w + gap + w * 0.5
+    } else if (ch === 'V') {
+      const hw = h * 0.3, th = Math.atan2(hw, h), len = Math.hypot(h, hw), cx = x + hw + w / 2
+      B.boxR(mat, cx - hw / 2, 0, 0, w, len, d, 0, 0, th)
+      B.boxR(mat, cx + hw / 2, 0, 0, w * 0.6, len, d, 0, 0, -th)
+      serif(cx - hw, h / 2, w * 2.2)
+      serif(cx + hw, h / 2, w * 2.2)
+      x += 2 * hw + w + gap
+    } else if (ch === 'X') {
+      const hx = h * 0.32, th = Math.atan2(2 * hx, h), len = Math.hypot(h, 2 * hx), cx = x + hx + w / 2
+      B.boxR(mat, cx, 0, 0, w, len, d, 0, 0, th)
+      B.boxR(mat, cx, 0, 0, w * 0.6, len, d, 0, 0, -th)
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) serif(cx + sx * hx, (sy * h) / 2, w * 2.2)
+      x += 2 * hx + w + gap
+    }
+  }
+  return x - gap
+}
 
 export class FrozenHour extends World {
   readonly id = 'desert' as const
@@ -77,6 +132,8 @@ export class FrozenHour extends World {
     this.env.fogColor = new Color(0xc8906a)
     this.env.fogDensity = 0.0055
     this.env.score = 'desert'
+    this.env.hdri = 'kiara_9_dusk'
+    this.env.envIntensity = 0.6
     this.env.interior = 0.45
     this.env.fx = { exposure: 1.0, bloom: 0.55, bloomThreshold: 1.15, vignette: 0.45, grain: 0.03, saturation: 1.02, contrast: 1.06, tint: new Color(1.03, 0.99, 0.94), lift: new Color(0.03, 0.015, 0.03) }
     this.spawn = { x: 0, y: Y, z: 5, yaw: 0 }
@@ -98,7 +155,7 @@ export class FrozenHour extends World {
     const q = this.q
     const B = new Batcher()
     // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
-    await Promise.all([preloadPbr(DESERT_PBR), preloadModels(DESERT_MODELS)])
+    await Promise.all([preloadPbr(DESERT_PBR), preloadModels(DESERT_MODELS), preloadHdri(this.env.hdri)])
     const sandstone = surface('cliff_side', { color: 0xf4c8a0, rough: 1, repeat: 1, fallback: { color: 0xd8b48a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.85 } })
     const ashlar = surface('medieval_blocks_02', { color: 0xffc896, rough: 1, repeat: 0.55, fallback: { color: 0xdcb48a, map: TEX.ashlar(), normalMap: TEX.ashlarNormal(), rough: 0.82 } })
     const flag = surface('red_sandstone_pavement', { color: 0xffe4c8, rough: 0.95, repeat: 0.75, fallback: { color: 0xdcbc94, map: TEX.flagstone(), normalMap: TEX.flagstoneNormal(), rough: 0.78 } })
@@ -251,6 +308,15 @@ export class FrozenHour extends World {
       placeModel(R, 'wine_barrel_01', { x, y: Y, z, rotY: r })
       this.col.cyl(x, z, 0.38, Y, Y + 0.87, { surface: 'wood', tag: 'barrel' })
     }
+    // 营地边缘的箭袋树和巨石（CC0）
+    for (const [x, z, s, r] of [[-27.5, 14, 3.2, 0.4], [27.6, 8.8, 2.8, 2.2], [-17.5, 23.6, 2.5, 4.1]] as [number, number, number, number][]) {
+      placeModel(R, 'quiver_tree_02', { x, y: Y - 0.05, z, rotY: r, scale: s })
+      this.col.cyl(x, z, 0.12 * s, Y, Y + 1.5 * s, { tag: 'tree' })
+    }
+    for (const [x, z, s, r] of [[28.2, 21.5, 0.9, 0.7], [-28.6, 22.2, 1.1, 2.6], [17.2, 23.4, 0.6, 1.4]] as [number, number, number, number][]) {
+      placeModel(R, 'namaqualand_boulder_04', { x, y: Y - 0.1, z, rotY: r, scale: s })
+      this.col.cyl(x, z, 1.15 * s, Y, Y + 1.8 * s, { tag: 'boulder' })
+    }
     placeModel(R, 'wooden_lantern_01', { x: -4.05, y: Y + 0.6, z: 20.75, rotY: 0.6, glow: { match: 'glass', color: 0xffb060, intensity: 3 } })
     // 祭台与怀表
     B.box(ashlar, 0, Y + 0.5, 11, 1.4, 1, 1.0)
@@ -328,19 +394,29 @@ export class FrozenHour extends World {
     await yieldFrame()
 
     // ---------- 悬浮的钟表碎片 ----------
+    // 一座巨钟散落在空中的零件：金属条拼成的立体罗马数字、带齿和减重孔的齿轮（原来是发光的平面字和光滑圆环）
+    // 空中零件用单独的黄铜：带一点暖色自发光，逆光时也读得出是金属零件，不会变成黑剪影
+    const partM = std({ color: 0xd8a850, rough: 0.32, metal: 0.85, map: TEX.brushed(), emissive: 0x4a2a08, emissiveIntensity: 0.9 })
     const numerals = ['XII', 'III', 'VI', 'IX', 'I', 'VII', 'X', 'IV']
     numerals.forEach((n, i) => {
-      const tex = textTexture({ w: 256, h: 256, lines: [{ text: n, size: 0.5, color: '#e8c070', font: DISPLAY, y: 0.5, weight: '600' }] })
-      const m = signBoard(new MeshStandardMaterial({ map: tex, transparent: true, emissive: 0xffb050, emissiveMap: tex, emissiveIntensity: 0.6 }), 3, 3, 0.02)
+      const NB = new Batcher()
+      const width = romanNumeral(NB, partM, n, 2.6)
+      const inner = new Group()
+      NB.build(inner, 'numeral')
+      inner.position.x = -width / 2
+      const m = new Group()
+      m.add(inner)
       const a = (i / numerals.length) * Math.PI * 2
       m.position.set(Math.cos(a) * 40, 16 + Math.sin(i * 1.7) * 6, 40 + Math.sin(a) * 30)
       m.rotation.set(Math.sin(i) * 0.5, a, Math.cos(i) * 0.4)
       this.fragmentsG.add(m)
     })
-    for (let i = 0; i < 14; i++) {
-      const gear = new Mesh(new TorusGeometry(0.8 + Math.random() * 1.6, 0.2, 6, 18), gold)
+    const gears = [gearGeometry(28, 2.0, 0.3, 0.34, 6), gearGeometry(18, 1.3, 0.24, 0.28, 5), gearGeometry(40, 3.0, 0.32, 0.4, 8)]
+    for (let i = 0; i < 11; i++) {
+      const gear = new Mesh(gears[i % 3], partM)
       gear.position.set((Math.random() - 0.5) * 90, 6 + Math.random() * 22, 10 + Math.random() * 70)
       gear.rotation.set(Math.random() * 3, Math.random() * 3, 0)
+      gear.castShadow = true
       this.fragmentsG.add(gear)
     }
     this.fragmentsG.userData.floatingDecor = true

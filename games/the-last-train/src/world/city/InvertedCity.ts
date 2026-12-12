@@ -93,9 +93,9 @@ export class InvertedCity extends World {
     const teal = surface('blue_metal_plate', { color: 0x88d0c4, rough: 0.6, metal: 0.55, repeat: 0.5, fallback: { color: 0x2f6f6c, rough: 0.35, metal: 0.6 } })
     const dark = surface('metal_plate_02', { color: 0x6a6a70, rough: 0.9, metal: 0.5, repeat: 0.5, fallback: { color: 0x2a2a30, rough: 0.6, metal: 0.4 } })
     const rock = surface('rock_face', { color: 0xc0a090, rough: 1, repeat: [7, 3], fallback: { color: 0x8a7464, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.95 } })
-    const towerA = windowize(surface('concrete_wall_008', { color: 0xf0e4d0, rough: 0.85, repeat: 1.2, fallback: { color: 0xe6dccb, map: TEX.concrete(), rough: 0.6 } }), new Color(1.1, 0.75, 0.4), 0.3)
-    const towerB = windowize(surface('concrete_wall_008', { color: 0xa8c8c8, rough: 0.8, repeat: 1.2, fallback: { color: 0x9fb7b4, rough: 0.35, metal: 0.4 } }), new Color(0.5, 0.9, 1.0), 0.25, 3.0, 1.7)
-    const towerC = windowize(surface('concrete_wall_008', { color: 0xd8b090, rough: 0.9, repeat: 1.2, fallback: { color: 0xc8a888, map: TEX.concrete(), rough: 0.7 } }), new Color(1.2, 0.7, 0.35), 0.4, 3.6, 2.6)
+    const towerA = windowize(surface('concrete_wall_008', { color: 0xf0e4d0, rough: 0.85, repeat: 1.2, fallback: { color: 0xe6dccb, map: TEX.concrete(), rough: 0.6 } }), new Color(1.1, 0.75, 0.4), { density: 0.3, day: 0.09, space: this.rootInverse })
+    const towerB = windowize(surface('concrete_wall_008', { color: 0xa8c8c8, rough: 0.8, repeat: 1.2, fallback: { color: 0x9fb7b4, rough: 0.35, metal: 0.4 } }), new Color(0.5, 0.9, 1.0), { density: 0.25, floor: 3.0, bay: 1.7, day: 0.09, space: this.rootInverse })
+    const towerC = windowize(surface('concrete_wall_008', { color: 0xd8b090, rough: 0.9, repeat: 1.2, fallback: { color: 0xc8a888, map: TEX.concrete(), rough: 0.7 } }), new Color(1.2, 0.7, 0.35), { density: 0.4, floor: 3.6, bay: 2.6, day: 0.09, space: this.rootInverse })
     const glass = glassMat(0x9fd8d4, 0.22)
 
     // ---------- 天空与云海 ----------

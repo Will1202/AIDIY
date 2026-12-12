@@ -9,7 +9,7 @@ const dist = process.argv[2]
 const ORDER = ['station', 'city', 'abyss', 'desert', 'museum', 'terminus', 'station', 'museum']
 // 走完一圈之后，贴图数量最多比第一次进车站时多这么多（模型贴图跨世界缓存，会有少量增长）
 const MAX_GROWTH = 30
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gltf': 'model/gltf+json' }
 
 ;(async () => {
   const browser = await puppeteer.launch({

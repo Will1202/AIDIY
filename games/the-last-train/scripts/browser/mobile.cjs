@@ -7,7 +7,7 @@ const puppeteer = require('puppeteer-core')
 const dist = process.argv[2]
 const out = process.argv[3]
 fs.mkdirSync(out, { recursive: true })
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gltf': 'model/gltf+json' }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 ;(async () => {

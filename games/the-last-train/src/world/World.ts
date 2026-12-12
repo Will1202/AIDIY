@@ -61,6 +61,8 @@ export interface WorldEnv {
 export abstract class World {
   abstract readonly id: WorldId
   readonly root = new Group()
+  /** 根节点矩阵的逆（场景坐标 → 世界局部坐标），Game 摆放根节点时同步更新；楼的窗格按它跟着楼走 */
+  readonly rootInverse = new Matrix4()
   readonly col = new CollisionWorld()
   readonly items: Interactable[] = []
   readonly triggers: Trigger[] = []

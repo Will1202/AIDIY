@@ -5,9 +5,15 @@ THE LAST TRAIN 的贴图、道具模型和环境光分两类：
 - **程序化生成**：大部分几何、所有文字贴图（站牌、告示、展签、画）、天空、雨、沙粒、水面与全部声音，都在运行时由代码生成。
 - **CC0 开放素材**：下面列出的贴图、模型和 HDR 全景来自 [Poly Haven](https://polyhaven.com)，许可证为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)（公共领域，可商用，不要求署名；这里仍然注明来源）。
 
-这些素材**不存放在仓库里**，也不需要留在本机：`scripts/fetch_assets.py` 按 `assets.json` 从 Poly Haven 下载 1K 版本，逐个核对官方公布的 MD5，在内存里压缩（颜色 1024、法线 1024、粗糙度 512 的 JPEG；模型贴图 512，博物馆展品 1024；HDR 原样保存）后直接写进 `public/tex`、`public/models`、`public/hdri`。GitHub Actions 在每次部署前运行它（结果缓存在 Actions 缓存里），线上网站从自己的地址提供这些文件，运行时不引用任何第三方链接。
+这些素材**不存放在仓库里**，也不需要留在本机：`scripts/fetch_assets.py` 按 `assets.json` 从 Poly Haven 下载 1K 版本，逐个核对官方公布的 MD5，在内存里压缩后直接写进 `public/tex`、`public/models`、`public/hdri`。GitHub Actions 在每次部署前运行它（结果缓存在 Actions 缓存里），线上网站从自己的地址提供这些文件，运行时不引用任何第三方链接。
 
-本地想看到真实材质：`npm run assets`（需要 Python 3 和 Pillow），约 42 MB，删掉 `public/tex`、`public/models`、`public/hdri` 即可还原。没有这些文件时（或下载失败时），游戏自动退回程序化材质和程序化环境光，不会报错。`src/test/assets.test.ts` 检查清单与代码一致。
+压缩方式（2026-12-12 起，总量从约 42 MB 降到约 33 MB，画面不变）：
+
+- 材质贴图：颜色 1024 和粗糙度 512 存成 WebP（比同等质量的 JPEG 小约三分之一）；法线 1024 仍存成不降色度采样的 JPEG——WebP 总是把色度降到一半分辨率，测试里把法线图重新编码一遍，WebP（质量 80）让法线方向平均偏 3.5～6°，不降色度的 JPEG（质量 80）只偏 2～2.8°。
+- 道具模型：贴图 512（博物馆展品 1024），颜色和金属度/粗糙度贴图用 WebP（`EXT_texture_webp`），法线贴图用 JPEG；几何数据做 16 位量化（`KHR_mesh_quantization`：位置和 UV 16 位、法线 8 位），27 个模型的顶点数据从 12.9 MB 降到 7.6 MB，最大位置误差 0.05 毫米、法线误差 0.4°。horse_statue_01 自带一个权重为 1 的形变目标（马蹄），按默认权重烘焙进顶点后去掉，游戏从不驱动形变。
+- HDR 环境图原样保存（1K）。
+
+本地想看到真实材质：`npm run assets`（需要 Python 3 和 Pillow），约 33 MB，删掉 `public/tex`、`public/models`、`public/hdri` 即可还原。没有这些文件时（或下载失败时），游戏自动退回程序化材质和程序化环境光，不会报错。`src/test/assets.test.ts` 检查清单与代码一致。
 
 ## 贴图（PBR：颜色 / 法线 / 粗糙度）
 

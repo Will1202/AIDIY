@@ -10,7 +10,7 @@ const dist = process.argv[2]
 const out = process.argv[3]
 const qualities = process.argv.slice(4).length ? process.argv.slice(4) : ['MEDIUM']
 fs.mkdirSync(out, { recursive: true })
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gltf': 'model/gltf+json' }
 
 const SCENES = [
   { name: 'menu', world: null },

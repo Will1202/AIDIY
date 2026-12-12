@@ -14,7 +14,7 @@ import { Batcher, boxGeo, glowMat, std, yieldFrame, trs } from '../shared/kit'
 import { placeModel, preloadHdri, preloadModels, preloadPbr, surface } from '../shared/pbr'
 import { TEX, makeTex, fbm } from '../shared/textures'
 import { textTexture, DISPLAY, MONO, signBoard } from '../shared/text'
-import { makeSky, windowize } from '../shared/sky'
+import { makeSky, shopWindow, windowize } from '../shared/sky'
 import { Whale, motes } from '../shared/Whale'
 import { itemModel } from '../shared/itemModels'
 import { FLOOR_Y } from '../shared/Train'
@@ -36,6 +36,8 @@ export class Terminus extends World {
   readonly id = 'terminus' as const
   private sky!: ReturnType<typeof makeSky>
   private orbit = new Group()
+  /** 场景坐标 → 天上那片倒挂楼群的坐标：楼群在慢慢转，窗格要跟着它转 */
+  private orbitSpace = new Matrix4()
   private whale!: Whale
   private clockHands = new Group()
   private minute!: Mesh
@@ -160,7 +162,7 @@ export class Terminus extends World {
     // 站房立面（干净、窗里有晨光）
     B.box(brick, 0, 4.2, 9.2, 84, 8.4, 0.4, 0, 2.4)
     this.col.slab(0, 9.2, 84, 0.4, Y, 9, { walkable: false })
-    const winM = windowize(std({ color: 0xc8b8a8, rough: 0.6 }), new Color(1.6, 1.2, 0.8), 0.6, 3.2, 3)
+    const winM = windowize(std({ color: 0xc8b8a8, rough: 0.6 }), new Color(1.6, 1.2, 0.8), { density: 0.6, floor: 3.2, bay: 3, space: this.rootInverse })
     B.box(winM, 0, 9, 9.45, 84, 3.6, 0.1, 0, 3)
     // 雨棚
     B.box(iron, 0, 5.5, 6.2, 76, 0.12, 6.6)
@@ -405,9 +407,9 @@ export class Terminus extends World {
     const warm = new Color(1.5, 1.05, 0.62)
     // 窗格：开间 1.9 米、层高 3.2 米，楼层线从路面上 0.6 米起算——房子的宽度和起点都落在开间上，窗户不会被房子的边切掉
     const FL = 3.2, BAY = 1.9, Y0 = Y + 0.6
-    const plaster = (c: number) => windowize(std({ color: c, rough: 0.88, map: TEX.concrete() }), warm, 0.3, FL, BAY, Y0)
+    const plaster = (c: number) => windowize(std({ color: c, rough: 0.88, map: TEX.concrete() }), warm, { density: 0.3, floor: FL, bay: BAY, yOff: Y0, day: 0.08, space: this.rootInverse })
     const facades = [
-      windowize(surface('red_brick', { color: 0xd8b8a8, rough: 1, repeat: 1.1, fallback: { color: 0xb89080, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } }), warm, 0.3, FL, BAY, Y0),
+      windowize(surface('red_brick', { color: 0xd8b8a8, rough: 1, repeat: 1.1, fallback: { color: 0xb89080, map: TEX.brick(), normalMap: TEX.brickNormal(), rough: 0.85 } }), warm, { density: 0.3, floor: FL, bay: BAY, yOff: Y0, day: 0.08, space: this.rootInverse }),
       plaster(0xdccdb6), plaster(0xaab9bc), plaster(0xcfa07e),
     ]
     const trim = std({ color: 0xeae2d4, rough: 0.8, map: TEX.concrete() })
@@ -415,15 +417,11 @@ export class Terminus extends World {
     const chimney = surface('red_brick', { color: 0xb89488, rough: 1, repeat: 1.4, fallback: { color: 0x9a7466, map: TEX.brick(), rough: 0.9 } })
     const frame = std({ color: 0x1d2b28, rough: 0.55 })
     const gold = std({ color: 0xc8a060, rough: 0.3, metal: 1 })
-    // 店里：上亮下暗，一层层货架的影子、立柱和柜台（橱窗不再是一块纯色的亮板）
-    const shopTex = makeTex('shopWin', 64, (u, v) => {
-      const shelf = v > 0.34 && Math.abs((((v - 0.34) * 4.5) % 1) - 0.12) < 0.06 ? 0.5 : 1
-      const post = Math.abs(((u * 2) % 1) - 0.5) < 0.035 ? 0.55 : 1
-      const k = (0.4 + 0.6 * v) * shelf * post * (v < 0.3 ? 0.3 : 1)
-      return [k, k * 0.86, k * 0.68]
-    })
-    const shopLit = glowMat(0xffd0a0, 1.15, shopTex)
-    const shopDark = std({ color: 0x0b0d10, rough: 0.08, metal: 0.2 })
+    const doorPanel = std({ color: 0x2a3d36, rough: 0.5 })
+    // 橱窗后面是一间 3.2 米深的店（室内映射：柜台、货架、筒灯），没开门的店只亮一点点
+    const shopRoom = { floor: Y + 0.12, ceil: Y + 2.9, depth: 3.2, space: this.rootInverse }
+    const shopLit = shopWindow(new Color(0xffd0a0).multiplyScalar(1.15), shopRoom)
+    const shopDark = shopWindow(new Color(0xffd0a0), { ...shopRoom, light: 0.05 })
     const awning = (key: string, a: [number, number, number]) =>
       std({ map: makeTex(key, 32, (u) => (Math.floor(u * 8) % 2 ? [0.92, 0.88, 0.8] : a)), rough: 0.9, side: DoubleSide })
     const awnings = [awning('awnRed', [0.62, 0.16, 0.14]), awning('awnGreen', [0.16, 0.36, 0.26])]
@@ -451,9 +449,14 @@ export class Terminus extends World {
           B.box(gold, xc, Y + 3.1, front + out * 0.245, w - 0.3, 0.03, 0.01)
           if (i % 2 === 0) B.boxR(awnings[(i + (side > 0 ? 0 : 1)) % 2], xc, Y + 2.88, front + out * 0.72, w - 0.9, 0.04, 1.45, out * 0.38, 0, 0)
         } else {
-          B.box(frame, xc - w * 0.22, Y + 1.22, front + out * 0.04, 1.1, 2.45, 0.08)
-          B.box(trim, xc - w * 0.22, Y + 2.55, front + out * 0.08, 1.5, 0.22, 0.16)
-          B.box(trim, xc - w * 0.22, Y + 0.08, front + out * 0.3, 1.5, 0.16, 0.6)
+          const dx = xc - w * 0.22
+          B.box(frame, dx, Y + 1.22, front + out * 0.04, 1.1, 2.45, 0.08)
+          B.box(trim, dx, Y + 2.55, front + out * 0.08, 1.5, 0.22, 0.16)
+          B.box(trim, dx, Y + 0.08, front + out * 0.3, 1.5, 0.16, 0.6)
+          // 住户的门：上下两排凸起的镶板、黄铜门把手和投信口
+          for (const px of [-0.25, 0.25]) for (const [py, ph] of [[0.62, 0.86], [1.66, 1.02]]) B.box(doorPanel, dx + px, Y + py, front + out * 0.09, 0.38, ph, 0.03)
+          B.add(new SphereGeometry(0.035, 10, 8), gold, new Matrix4().makeTranslation(dx + 0.42, Y + 1.12, front + out * 0.13))
+          B.box(gold, dx, Y + 1.2, front + out * 0.1, 0.26, 0.05, 0.02)
         }
         // 腰线、二楼的小阳台（铁栏杆）、檐口
         B.box(trim, xc, Y0 + FL, front + out * 0.09, w, 0.2, 0.18)
@@ -486,7 +489,7 @@ export class Terminus extends World {
   private buildOrbit() {
     const O = this.orbit
     // 倒悬的城：头顶天空里一整片倒挂的楼
-    const tower = windowize(std({ color: 0xd8d0c0, rough: 0.6 }), new Color(1.0, 0.7, 0.4), 0.3)
+    const tower = windowize(std({ color: 0xd8d0c0, rough: 0.6 }), new Color(1.0, 0.7, 0.4), { density: 0.3, space: this.orbitSpace })
     const OB = new Batcher()
     OB.box(std({ color: 0x8a7a6a, rough: 0.9 }), -160, 150, 120, 140, 6, 90)
     for (let i = 0; i < 26; i++) {
@@ -648,6 +651,11 @@ export class Terminus extends World {
     this.newTicket.visible = !S.get().collectibles.includes('t6')
     this.game.train.setCab(S.is('terminus.capOffered'))
     this.gateCol.enabled = true
+  }
+
+  preRender() {
+    this.orbit.updateWorldMatrix(true, false)
+    this.orbitSpace.copy(this.orbit.matrixWorld).invert()
   }
 
   update(dt: number, t: number) {

@@ -51,4 +51,13 @@ describe('CC0 asset manifest', () => {
   it('each file preloads what it uses', () => {
     expect(problems).toEqual([])
   })
+  it('pbr.ts asks for the file names fetch_assets.py writes', () => {
+    // 颜色和粗糙度是 WebP、法线是 JPEG：两边的文件名不一致时，线上会悄悄退回程序化材质
+    const py = readFileSync(join(src, '..', 'scripts', 'fetch_assets.py'), 'utf8')
+    const ts = readFileSync(join(src, 'world', 'shared', 'pbr.ts'), 'utf8')
+    for (const f of ['d.webp', 'n.jpg', 'r.webp']) {
+      expect(py).toContain(`'${f}'`)
+      expect(ts).toContain(`'${f}'`)
+    }
+  })
 })

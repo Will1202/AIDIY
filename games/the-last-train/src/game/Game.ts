@@ -379,6 +379,7 @@ export class Game implements GameApi {
     this.scene.add(w.root)
     w.root.matrixAutoUpdate = false
     w.root.matrix.identity()
+    w.rootInverse.identity()
     w.root.updateMatrixWorld(true)
     this.applyEnv(w, true)
     this.phase = 'docked'
@@ -694,6 +695,7 @@ export class Game implements GameApi {
   private placeRoot(w: World, s: number) {
     w.trackPose(s, tmpM)
     w.root.matrix.copy(tmpM).invert()
+    w.rootInverse.copy(tmpM)
     w.root.matrixWorldNeedsUpdate = true
   }
 
@@ -763,6 +765,7 @@ export class Game implements GameApi {
     this.s = 0
     this.trainSpeed = 0
     w.root.matrix.identity()
+    w.rootInverse.identity()
     w.root.matrixWorldNeedsUpdate = true
     w.col.enabled = true
     this.phase = 'opening'

@@ -29,14 +29,14 @@ function loadTex(url: string, srgb: boolean): Promise<Texture | null> {
   })
 }
 
-/** 预加载一组贴图（颜色 d、法线 n、粗糙度 r） */
+/** 预加载一组贴图（颜色 d、法线 n、粗糙度 r）。颜色和粗糙度是 WebP；法线是不降色度采样的 JPEG（WebP 会把法线方向压歪） */
 export async function preloadPbr(ids: string[]): Promise<void> {
   if (!hasDom) return
   await Promise.all(ids.map((id) => {
     let p = sets.get(id)
     if (!p) {
       const root = `${base()}tex/${id}/`
-      p = Promise.all([loadTex(root + 'd.jpg', true), loadTex(root + 'n.jpg', false), loadTex(root + 'r.jpg', false)]).then(([d, n, r]) => {
+      p = Promise.all([loadTex(root + 'd.webp', true), loadTex(root + 'n.jpg', false), loadTex(root + 'r.webp', false)]).then(([d, n, r]) => {
         if (!d || !n || !r) return null
         const s = { d, n, r }
         ready.set(id, s)

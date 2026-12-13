@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CollisionWorld, type Collider } from '../../physics/collision'
 import { Batcher, boxGeo, glassMat, glowMat, std, trs } from './kit'
 import { TEX, makeTex } from './textures'
-import { hasPbr, surface } from './pbr'
+import { addGrime, hasPbr, surface } from './pbr'
 import { textTexture, DISPLAY, MONO, LedScreen } from './text'
 import type { QualityPreset } from '../../engine/quality'
 
@@ -120,6 +120,8 @@ export class Train {
     const paint = hasPbr('blue_metal_plate')
       ? surface('blue_metal_plate', { color: 0x6a7c9e, rough: 0.55, metal: 0.55, env: 1.5, repeat: 0.45 })
       : new MeshStandardMaterial({ color: 0x1c2c4a, roughness: 0.28, metalness: 0.6, envMapIntensity: 1.6 })
+    // 车身下半截糊着轨道上扬起的灰和刹车粉尘（以前整节车厢像刚出厂、亮得像塑料模型）
+    addGrime(paint, { y0: 0.7, y1: 2.05, amount: 0.85 })
     const stripe = std({ color: 0xe9dcc0, rough: 0.4, metal: 0.2 })
     const brass = std({ color: 0xc29a56, rough: 0.3, metal: 1, map: TEX.brushed() })
     const dark = std({ color: 0x0b0d10, rough: 0.7, metal: 0.4 })

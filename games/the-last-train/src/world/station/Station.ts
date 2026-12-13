@@ -143,7 +143,7 @@ export class Station extends World {
     // 站台面：单独的湿地面（积水 + 反射）
     const floorMat = surface('concrete_floor_worn_001', { color: 0xa09c96, rough: 0.95, repeat: 1.5, fallback: { color: 0x8e8a84, map: TEX.concrete(512), roughMap: TEX.concreteRough(), rough: 0.9 } })
     if (q.reflections) this.refl = new PlanarReflection(PLAT_Y, q.reflectionScale)
-    this.wet.push(makeWet(floorMat, TEX.puddles(), this.refl, { scale: 0.06, reflStrength: 1.1 }))
+    this.wet.push(makeWet(floorMat, TEX.puddles(), this.refl, { scale: 0.06, reflStrength: 1.1, cover: { x0: CANOPY.x0, x1: CANOPY.x1, z0: CANOPY.z0, z1: CANOPY.z1 } }))
     const fg = new PlaneGeometry(PX * 2, PLAT_Z1 - PLAT_Z0 + 0.5, 1, 1)
     fg.rotateX(-Math.PI / 2)
     const uv = fg.getAttribute('uv')

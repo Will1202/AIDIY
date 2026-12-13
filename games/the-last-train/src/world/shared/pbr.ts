@@ -139,6 +139,33 @@ export function breakTiling(m: MeshStandardMaterial, amount = 0.32, sat = 1) {
   m.customProgramCacheKey = () => `tile2-${amount}-${sat}`
 }
 
+/**
+ * 下半截的污垢：车轮扬起的灰和刹车粉尘糊在车身下部，越往下越重，被雨水冲成一道道竖痕；脏的地方更哑、更不像金属。
+ * 按世界坐标的高度算（列车固定在场景原点），接在材质原有的着色器钩子后面。
+ */
+export function addGrime(m: MeshStandardMaterial, o: { y0: number; y1: number; amount: number }) {
+  const prev = m.onBeforeCompile.bind(m)
+  const prevKey = m.customProgramCacheKey.bind(m)
+  const f = (v: number) => v.toFixed(3)
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r)
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrimeP;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGrimeP = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrimeP;')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        {
+          float g = (1.0 - smoothstep(${f(o.y0)}, ${f(o.y1)}, vGrimeP.y)) * ${f(o.amount)};
+          g *= 0.7 + 0.3 * sin(vGrimeP.x * 9.0 + sin(vGrimeP.x * 2.3) * 3.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.45, 0.39, 0.33), g);
+          roughnessFactor = mix(roughnessFactor, 0.88, g);
+          metalnessFactor = mix(metalnessFactor, 0.15, g);
+        }`)
+  }
+  m.customProgramCacheKey = () => `${prevKey()}-grime-${o.y0}-${o.y1}-${o.amount}`
+}
+
 /** 真实贴图是否已加载（给需要额外调整的地方用） */
 export const hasPbr = (id: string) => ready.has(id)
 

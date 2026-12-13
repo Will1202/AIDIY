@@ -5,10 +5,38 @@
 // 终点站“撑红伞的人”和博物馆镜子里的人用同一套模型（便装：不带肩章、铜扣、提灯，不留胡子）。
 import {
   BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Matrix4,
-  Mesh, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
+  Color, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, ShaderChunk, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three'
 import { Batcher, boxGeo, glowMat, std, trs } from './kit'
 import { hasPbr, surface } from './pbr'
+
+/** 呢料：顺着纤维的柔和反光（sheen）——边缘泛一层绒光，转过身时明暗过渡像布，而不像涂了哑光漆的塑料 */
+function cloth(hex: number, sheenHex: number) {
+  return new MeshPhysicalMaterial({ color: hex, roughness: 0.95, metalness: 0, envMapIntensity: 0.35, sheen: 1, sheenRoughness: 0.8, sheenColor: new Color(sheenHex) })
+}
+
+/**
+ * 皮肤：光会在皮下散开，明暗交界线比石膏软、而且偏红。这里把漫反射的 N·L 往背光一侧“包”一点，
+ * 交界处染成暖红色；再加一层很淡的 sheen（脸上的细绒毛）。找不到要替换的着色器片段时（three.js 改了写法）就保持普通材质。
+ */
+function skinMat(vertexColors = false) {
+  const m = new MeshPhysicalMaterial({ color: 0x8f6a55, roughness: 0.58, metalness: 0, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new Color(0xd8a890), vertexColors })
+  const src = ShaderChunk.lights_physical_pars_fragment
+  const a = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );'
+  const b = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );'
+  if (src.split(a).length === 2 && src.split(b).length === 2) {
+    const patched = src
+      .replace(a, `float nlRaw = dot( geometryNormal, directLight.direction );
+	float dotNL = saturate( nlRaw );
+	vec3 skinIrr = saturate( ( nlRaw + 0.45 ) / 1.45 ) * directLight.color * mix( vec3( 1.0, 0.42, 0.32 ), vec3( 1.0 ), smoothstep( 0.0, 0.55, nlRaw ) );`)
+      .replace(b, 'reflectedLight.directDiffuse += skinIrr * diffuseBRDF * ( 1.0 - F );')
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', patched)
+    }
+    m.customProgramCacheKey = () => 'skin1'
+  }
+  return m
+}
 
 /** 大衣和裤子的呢料：Poly Haven 的人字纹呢（CC0），染成大衣的颜色 */
 export const CONDUCTOR_PBR = ['poly_wool_herringbone']
@@ -244,19 +272,20 @@ export class Conductor {
     this.persistent = !!opts.persistent
     const coatHex = opts.coat ?? 0x1a2335
     // 呢料几乎不反光：环境反射压低，否则肩头会像塑料一样泛白
-    this.coatM = std({ color: coatHex, rough: 0.95, env: 0.35 })
-    this.trouserM = std({ color: 0x10141e, rough: 0.95, env: 0.35 })
+    this.coatM = cloth(coatHex, new Color(coatHex).getHex() === 0x1a2335 ? 0x4a5672 : 0x6a4a4a)
+    this.trouserM = cloth(0x10141e, 0x363c4a)
     const edge = std({ color: 0x07090e, rough: 0.8 })
     const brass = std({ color: 0xc89a52, rough: 0.28, metal: 1 })
     const horn = std({ color: 0x1c1612, rough: 0.35 })
     const button = uniform ? brass : horn
     const leather = std({ color: 0x0b0908, rough: 0.42, metal: 0.1, env: 0.3 })
-    // 帽檐是亮面漆皮：粗糙度低，顶灯只留一道细高光；粗糙度一高，高光会糊满整片帽檐、看起来发白
-    const visorM = std({ color: 0x040404, rough: 0.16, env: 0.35, side: DoubleSide })
+    // 帽檐是黑色漆皮。平视时帽檐处在掠射角，菲涅尔反射很强：粗糙度太低、环境反射太亮，整圈帽檐会映出明亮的车厢，
+    // 像镀了铬；粗糙度太高，顶灯又会把上表面照成一片白（帽子往前压了一点，上表面不再正对顶灯）
+    // specularIntensity 把掠射角的反射上限压到三成（漆皮比镜面暗得多），帽檐底面不再映出一道灰白的亮带
+    const visorM = new MeshPhysicalMaterial({ color: 0x050505, roughness: 0.3, metalness: 0, specularIntensity: 0.3, envMapIntensity: 0.15, side: DoubleSide })
     const glove = std({ color: opts.gloves ?? 0xdcd6c8, rough: 0.75 })
-    const skin = std({ color: 0x8f6a55, rough: 0.6 })
-    const faceM = std({ color: 0x8f6a55, rough: 0.6 })
-    faceM.vertexColors = true
+    const skin = skinMat()
+    const faceM = skinMat(true)
     const hairM = std({ color: opts.hair ?? 0xd4d0c8, rough: 0.85 })
     const eyeM = std({ color: 0x15100c, rough: 0.12 })
     this.lanternGlow = glowMat(0xffc070, 6)
@@ -471,7 +500,8 @@ export class Conductor {
     }
     C.build(this.hat, 'conductor-cap')
     this.hat.position.set(0, hc.y + 0.03, hc.z - 0.004)
-    this.hat.rotation.x = 0.1
+    // 帽子再往前压一点：漆皮帽檐的上表面少对着顶灯，眼睛那一带不再横着一道白光（新换的车厢吊灯就在他头顶）
+    this.hat.rotation.x = 0.17
     this.head.add(this.hat)
     if (opts.hat === false) this.hat.visible = false
     this.head.position.y = 1.588

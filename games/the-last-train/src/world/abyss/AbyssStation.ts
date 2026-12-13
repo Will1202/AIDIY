@@ -70,11 +70,11 @@ export class AbyssStation extends World {
   constructor() {
     super()
     this.env.background = new Color(0x020a12)
-    this.env.fogColor = new Color(0x03141f)
+    this.env.fogColor = new Color(0x02090e)
     this.env.fogDensity = 0.02
     this.env.score = 'abyss'
     this.env.openness = 0.6
-    this.env.fx = { exposure: 1.15, bloom: 0.85, bloomThreshold: 0.9, vignette: 0.45, grain: 0.03, saturation: 1.0, contrast: 1.05, tint: new Color(0.92, 1.0, 1.06), lift: new Color(0.0, 0.015, 0.03) }
+    this.env.fx = { exposure: 1.3, bloom: 0.6, bloomThreshold: 1.1, vignette: 0.42, grain: 0.03, saturation: 1.0, contrast: 1.08, tint: new Color(0.96, 1.0, 1.03), lift: new Color(0.0, 0.006, 0.012) }
     this.spawn = { x: 0, y: Y, z: 4, yaw: 0 }
     this.approachLength = 540
     this.approachTime = 30
@@ -84,9 +84,11 @@ export class AbyssStation extends World {
 
   envScene() {
     const s = new Scene()
-    const sky = new Mesh(new SphereGeometry(50, 16, 8), new MeshBasicMaterial({ color: new Color(0.02, 0.08, 0.12), side: BackSide }))
+    // 反射与环境光：四周是很暗的深水，头顶只有站里灯光照亮的天花（以前头顶是一块很亮的青色板，
+    // 所有材质的环境光都被染成青蓝，站里像泡在蓝色颜料里；3200 米深处没有来自上方的天光）
+    const sky = new Mesh(new SphereGeometry(50, 16, 8), new MeshBasicMaterial({ color: new Color(0.008, 0.02, 0.028), side: BackSide }))
     s.add(sky)
-    const top = new Mesh(new PlaneGeometry(60, 60), new MeshBasicMaterial({ color: new Color(0.3, 0.7, 0.9) }))
+    const top = new Mesh(new PlaneGeometry(60, 60), new MeshBasicMaterial({ color: new Color(0.16, 0.17, 0.17) }))
     top.position.y = 30
     top.rotation.x = Math.PI / 2
     s.add(top)
@@ -100,10 +102,11 @@ export class AbyssStation extends World {
     // 真实贴图与道具（Poly Haven，CC0）；Node 测试里退回程序化材质
     await Promise.all([preloadPbr(ABYSS_PBR), preloadModels(ABYSS_MODELS)])
     const steel = std({ color: 0x8a9aa4, rough: 0.35, metal: 0.9, map: TEX.brushed() })
-    const darkSteel = surface('metal_plate_02', { color: 0x6a7c8a, rough: 1, metal: 0.7, repeat: 0.6, fallback: { color: 0x2a3640, rough: 0.5, metal: 0.8, map: TEX.grime() } })
+    // 站里的钢板、地砖、涂装是中性的灰（以前每种材质都染了一层青蓝，整个站像泡在蓝色颜料里）；蓝只留给窗外的海
+    const darkSteel = surface('metal_plate_02', { color: 0x777a7e, rough: 1, metal: 0.7, repeat: 0.6, fallback: { color: 0x2a3640, rough: 0.5, metal: 0.8, map: TEX.grime() } })
     const rust = surface('rusty_metal_02', { color: 0x9a9088, rough: 1, metal: 0.5, repeat: 0.8, fallback: { color: 0x7a6a5a, map: TEX.rust(), rough: 0.8, metal: 0.5 } })
-    const floorM = surface('granite_tile', { color: 0xa8bcc4, rough: 0.85, metal: 0.1, repeat: 0.5, fallback: { color: 0x5a6a72, map: TEX.tiles(), rough: 0.45, metal: 0.3 } })
-    const grate = surface('metal_plate', { color: 0x8a9aa6, rough: 0.9, metal: 0.8, repeat: 1.5, fallback: { color: 0x3a4650, rough: 0.6, metal: 0.8 } })
+    const floorM = surface('granite_tile', { color: 0xb6b8b8, rough: 0.85, metal: 0.1, repeat: 0.5, fallback: { color: 0x5a6a72, map: TEX.tiles(), rough: 0.45, metal: 0.3 } })
+    const grate = surface('metal_plate', { color: 0x92969a, rough: 0.9, metal: 0.8, repeat: 1.5, fallback: { color: 0x3a4650, rough: 0.6, metal: 0.8 } })
     const sand = surface('coast_sand_01', { color: 0x6a8a8c, rough: 1, repeat: 3, fallback: { color: 0x4a5a5a, map: TEX.sand(), normalMap: TEX.sandNormal(), rough: 1 } })
     const rock = surface('cliff_side', { color: 0x4a5c64, rough: 1, repeat: [4, 2], fallback: { color: 0x2e3a40, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.95 } })
     const ruinM = surface('medieval_blocks_02', { color: 0x8aa4a6, rough: 1, repeat: 0.5, fallback: { color: 0x5a6a6a, map: TEX.stone(), normalMap: TEX.stoneNormal(), rough: 0.9 } })
@@ -311,8 +314,8 @@ export class AbyssStation extends World {
     await yieldFrame()
 
     // ---------- 配电室（右侧） ----------
-    const painted = surface('concrete_wall_008', { color: 0x7e929a, rough: 1, repeat: 0.5, fallback: { color: 0x55666e, map: TEX.grime(), rough: 0.65, metal: 0.15 } })
-    const cabinetM = surface('metal_plate_02', { color: 0x7aa09a, rough: 0.9, metal: 0.4, repeat: 0.7, fallback: { color: 0x405652, map: TEX.grime(), rough: 0.5, metal: 0.3 } })
+    const painted = surface('concrete_wall_008', { color: 0x8e9496, rough: 1, repeat: 0.5, fallback: { color: 0x55666e, map: TEX.grime(), rough: 0.65, metal: 0.15 } })
+    const cabinetM = surface('metal_plate_02', { color: 0x8a9692, rough: 0.9, metal: 0.4, repeat: 0.7, fallback: { color: 0x405652, map: TEX.grime(), rough: 0.5, metal: 0.3 } })
     this.sideRoom(B, painted, 15, DOME.z, 6.5, 8)
     const panel = new Mesh(boxGeo(0.2, 1.6, 2.2), darkSteel)
     panel.position.set(18.05, Y + 1.4, DOME.z)
@@ -363,7 +366,7 @@ export class AbyssStation extends World {
     R.add(warn)
 
     // ---------- 被淹的更衣室（左侧） ----------
-    const tile = surface('interior_tiles', { color: 0xa8cccc, rough: 0.6, metal: 0.05, repeat: 1.2, fallback: { color: 0x6f8f92, map: TEX.tiles(), rough: 0.3, metal: 0.1 } })
+    const tile = surface('interior_tiles', { color: 0xc2c8c8, rough: 0.6, metal: 0.05, repeat: 1.2, fallback: { color: 0x6f8f92, map: TEX.tiles(), rough: 0.3, metal: 0.1 } })
     this.sideRoom(B, tile, -15, DOME.z, 6.5, 8, 'wet')
     // 更衣长凳
     B.box(std({ color: 0x5a4030, map: TEX.wood(), rough: 0.6 }), -15, Y + 0.45, DOME.z - 2.6, 2.4, 0.07, 0.42)
@@ -440,7 +443,7 @@ export class AbyssStation extends World {
     this.col.box(4.3, RUIN_Y + 0.55, rz - 1.6, 4.4, 1.1, 1.1, { yaw: 0.35, tag: 'fallenCol', walkable: false })
     for (let k = 0; k < 4; k++) B.add(new IcosahedronGeometry(0.28 + k * 0.06, 0), ruinM, trs(6.1 - k * 0.3, RUIN_Y + 0.2, rz - 2.9 + k * 0.7, k, k * 2, 0))
     // 祭台周围的发光刻环与放射状刻线
-    const groove = glowMat(0x4cc9ff, 1.1)
+    const groove = glowMat(0x9adcff, 0.5)
     for (const [r0, r1] of [[1.9, 1.96], [2.6, 2.66]] as [number, number][]) {
       B.add(new RingGeometry(r0, r1, 64), groove, trs(0, RUIN_Y + 0.006, rz + 8, -Math.PI / 2, 0, 0), false)
     }
@@ -558,7 +561,7 @@ export class AbyssStation extends World {
         a *= 0.5 + 0.5 * sin(x * 12.0 + uTime * 0.3) * sin(x * 5.0 - uTime * 0.2);
         // 离镜头太近的光柱会变成一整片发白的面，按距离淡出
         a *= smoothstep(14.0, 40.0, distance(cameraPosition, vW));
-        gl_FragColor = vec4(vec3(0.3, 0.65, 0.8) * a * 0.1, 1.0); }`,
+        gl_FragColor = vec4(vec3(0.3, 0.65, 0.8) * a * 0.025, 1.0); }`,
       blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide,
     })
     for (let i = 0; i < 6; i++) {
@@ -573,16 +576,18 @@ export class AbyssStation extends World {
     this.rayMat = rayMat
 
     // ---------- 灯光 ----------
-    const hemi = new HemisphereLight(0x2a6a8a, 0x020608, 0.7)
+    // 3200 米深的海底没有阳光：环境光只剩一点冷色（以前青蓝色的半球光 0.7 + 平行光 0.6 把整个站照成一片均匀的蓝，
+    // 像舞台布景）。站里亮的只有自己的灯，玻璃穹顶外是黑的，只有水母的冷光
+    const hemi = new HemisphereLight(0x2a4654, 0x040506, 0.32)
     R.add(hemi)
-    const moon = new DirectionalLight(0x4a9ab8, 0.6)
+    const moon = new DirectionalLight(0x4a9ab8, 0.1)
     moon.position.set(20, 80, 10)
     R.add(moon)
     this.emergency = new PointLight(0xff2a1a, 14, 20, 1.6)
     this.emergency.position.set(0, Y + 6, DOME.z)
     R.add(this.emergency)
     for (const [x, z] of [[0, 8], [0, DOME.z]] as [number, number][]) {
-      const l = new PointLight(0xcfe8ff, 0, 22, 1.5)
+      const l = new PointLight(0xeef2f4, 0, 30, 1.7)
       l.position.set(x, Y + 5, z)
       R.add(l)
       this.mainLights.push(l)
@@ -891,11 +896,11 @@ export class AbyssStation extends World {
     this.roomLights.forEach((l) => { l.color.setHex(pw > 0.5 ? 0xcfe8ff : 0xff3a2a); l.intensity = pw > 0.5 ? 16 : 5 })
     this.tubeM.emissive.setHex(pw > 0.5 ? 0xdff0ff : 0xff3a2a)
     this.tubeM.emissiveIntensity = pw > 0.5 ? 4 : 0.6
-    this.guideM.emissive.setHex(pw > 0.5 ? 0x4cc9ff : 0xff2a1a)
-    this.guideM.emissiveIntensity = pw > 0.5 ? 2.2 : 0.5
+    this.guideM.emissive.setHex(pw > 0.5 ? 0x9adcff : 0xff2a1a)
+    this.guideM.emissiveIntensity = pw > 0.5 ? 1.0 : 0.5
     this.statusLeds.emissive.setHex(pw > 0.5 ? 0x40ff80 : 0x3a0806)
     this.statusLeds.emissiveIntensity = pw > 0.5 ? 3 : 1
-    this.mainLights.forEach((l, i) => (l.intensity = pw > (i + 1) / 3 ? 45 : 0))
+    this.mainLights.forEach((l, i) => (l.intensity = pw > (i + 1) / 3 ? 60 : 0))
     this.lampMats.forEach((m, i) => (m.emissiveIntensity = pw > i / 10 ? 6 : 0))
     this.flood.intensity = pw * 260
     this.consoleMats.forEach((m) => { m.emissive.setHex(pw > 0.5 ? 0x2a8aa8 : 0x061a22); m.emissiveIntensity = pw > 0.5 ? 1.6 : 0.6 })
